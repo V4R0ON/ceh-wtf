@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { motion, AnimatePresence } from "framer-motion";
 import { X, Trash2, Plus, Minus, ShoppingBag, CreditCard, Globe2 } from "lucide-react";
@@ -13,8 +13,55 @@ export function CartDrawer() {
   const router = useRouter();
   const [loadingMethod, setLoadingMethod] = useState<"egypt" | "g2a" | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [turnstileToken, setTurnstileToken] = useState<string>("");
+  const turnstileRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    if (!isOpen || items.length === 0) {
+      setTurnstileToken("");
+      return;
+    }
+
+    const siteKey =
+      process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY || "0x4AAAAAAG2d7iJk5-Nr56Bd";
+
+    const renderWidget = () => {
+      const ts = (window as unknown as {
+        turnstile?: {
+          render: (el: HTMLElement, opts: Record<string, unknown>) => string;
+          remove: (id: string) => void;
+        };
+      }).turnstile;
+      if (!ts || !turnstileRef.current) return;
+      turnstileRef.current.innerHTML = "";
+      ts.render(turnstileRef.current, {
+        sitekey: siteKey,
+        theme: "auto",
+        callback: (token: string) => setTurnstileToken(token),
+        "expired-callback": () => setTurnstileToken(""),
+      });
+    };
+
+    if (!(window as unknown as { turnstile?: unknown }).turnstile) {
+      const script = document.createElement("script");
+      script.src = "https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit";
+      script.async = true;
+      script.onload = renderWidget;
+      document.head.appendChild(script);
+    } else {
+      setTimeout(renderWidget, 80);
+    }
+  }, [isOpen, items.length]);
 
   const handleCheckout = async (paymentMethod: "egypt" | "g2a") => {
+    if (!turnstileToken) {
+      setError(
+        lang === "ar"
+          ? "يرجى إتمام التحقق الأمني (Turnstile) أولاً"
+          : "Please complete the Turnstile security check first"
+      );
+      return;
+    }
     setLoadingMethod(paymentMethod);
     setError(null);
     try {
@@ -25,6 +72,7 @@ export function CartDrawer() {
           paymentMethod,
           items,
           totalUsd,
+          turnstileToken,
         }),
       });
       const data = await res.json();
@@ -136,6 +184,12 @@ export function CartDrawer() {
                       </div>
                     </div>
                   ))}
+                </div>
+              )}
+
+              {items.length > 0 && (
+                <div className="mt-4 flex justify-center">
+                  <div ref={turnstileRef} />
                 </div>
               )}
 

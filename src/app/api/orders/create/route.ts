@@ -19,6 +19,36 @@ export async function POST(req: NextRequest) {
 
   try {
     const body = await req.json();
+    const turnstileToken = String(body?.turnstileToken || "");
+    const secretKey = process.env.TURNSTILE_SECRET_KEY;
+
+    if (secretKey) {
+      if (!turnstileToken) {
+        return NextResponse.json(
+          { error: "Please complete the security verification." },
+          { status: 400 }
+        );
+      }
+      const verifyRes = await fetch(
+        "https://challenges.cloudflare.com/turnstile/v0/siteverify",
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/x-www-form-urlencoded" },
+          body: new URLSearchParams({
+            secret: secretKey,
+            response: turnstileToken,
+          }),
+        }
+      );
+      const verifyData = await verifyRes.json();
+      if (!verifyData?.success) {
+        return NextResponse.json(
+          { error: "Bot verification failed. Please try again." },
+          { status: 403 }
+        );
+      }
+    }
+
     const paymentMethod = body?.paymentMethod === "g2a" ? "g2a" : "egypt";
     const items = Array.isArray(body?.items) ? body.items : [];
     if (items.length === 0) {
