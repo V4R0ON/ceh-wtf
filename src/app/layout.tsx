@@ -1,10 +1,8 @@
 import type { Metadata } from "next";
-import { cookies } from "next/headers";
 import { Inter, Cairo, Silkscreen } from "next/font/google";
 import "./globals.css";
-import { LanguageProvider, Lang } from "@/context/LanguageContext";
-import { ThemeProvider, Theme } from "@/context/ThemeContext";
-import { COOKIE_KEYS } from "@/lib/cookies";
+import { LanguageProvider } from "@/context/LanguageContext";
+import { ThemeProvider } from "@/context/ThemeContext";
 
 const inter = Inter({
   subsets: ["latin"],
@@ -34,29 +32,21 @@ export const metadata: Metadata = {
   },
 };
 
-export default async function RootLayout({
+export default function RootLayout({
   children,
 }: Readonly<{
   children: React.ReactNode;
 }>) {
-  const cookieStore = await cookies();
-  const savedLang = cookieStore.get(COOKIE_KEYS.LANG)?.value;
-  const savedTheme = cookieStore.get(COOKIE_KEYS.THEME)?.value;
-
-  const initialLang: Lang = savedLang === "en" ? "en" : "ar";
-  const initialTheme: Theme = savedTheme === "dark" ? "dark" : "light";
-
   return (
     <html
-      lang={initialLang}
-      dir={initialLang === "ar" ? "rtl" : "ltr"}
-      className={`${inter.variable} ${cairo.variable} ${silkscreen.variable}${
-        initialTheme === "dark" ? " dark" : ""
-      }`}
+      lang="ar"
+      dir="rtl"
+      className={`${inter.variable} ${cairo.variable} ${silkscreen.variable}`}
+      suppressHydrationWarning
     >
       <body className="min-h-screen bg-white dark:bg-[#09090b] text-[#1d1d1f] dark:text-[#f5f5f7] antialiased selection:bg-[#1d1d1f] selection:text-white dark:selection:bg-white dark:selection:text-[#09090b]">
-        <ThemeProvider initialTheme={initialTheme}>
-          <LanguageProvider initialLang={initialLang}>{children}</LanguageProvider>
+        <ThemeProvider>
+          <LanguageProvider>{children}</LanguageProvider>
         </ThemeProvider>
       </body>
     </html>
