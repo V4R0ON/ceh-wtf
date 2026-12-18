@@ -1,0 +1,13 @@
+{
+  "name": "ceh-wtf",
+  "compatibility_date": "2025-12-01",
+  "assets": {
+    "directory": "./out"
+  },
+  "routes": [
+    {
+      "pattern": "ceh.wtf/*",
+      "zone_name": "ceh.wtf"
+    }
+  ]
+}

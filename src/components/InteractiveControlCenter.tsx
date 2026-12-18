@@ -371,7 +371,7 @@ export function InteractiveControlCenter() {
               boxShadow: `0 24px 72px rgba(0,0,0,0.72), 0 0 36px ${settings.themeColor1}1f`,
             } as React.CSSProperties
           }
-          className="mt-8 overflow-hidden rounded-[14px] bg-[#06080d]/70 border backdrop-blur-md text-white"
+          className="mt-8 overflow-hidden rounded-[14px] bg-[#06080d]/82 border text-white"
         >
           {/* Top Navigation Chrome */}
           <div className="flex flex-wrap items-center justify-between gap-3 border-b border-white/[0.08] bg-[#0a0d14]/70 px-4 py-2.5">

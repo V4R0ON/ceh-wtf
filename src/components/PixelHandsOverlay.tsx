@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect } from "react";
+import React, { useEffect, useRef } from "react";
 import { motion, useSpring } from "framer-motion";
 import {
   HAND_GRID_COLS,
@@ -9,28 +9,38 @@ import {
   RIGHT_HAND_PIXELS,
 } from "@/data/pixelHands";
 
-const StaticHandSvg = React.memo(function StaticHandSvg({
+const PixelHandCanvas = React.memo(function PixelHandCanvas({
   pixels,
 }: {
   pixels: [number, number, number][];
 }) {
+  const canvasRef = useRef<HTMLCanvasElement | null>(null);
+
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return;
+
+    const scale = 3;
+    canvas.width = HAND_GRID_COLS * scale;
+    canvas.height = HAND_GRID_ROWS * scale;
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+    for (let i = 0; i < pixels.length; i++) {
+      const [x, y, shade] = pixels[i];
+      const alpha = Math.min(1, shade * 1.15);
+      ctx.fillStyle = `rgba(235, 235, 240, ${alpha})`;
+      ctx.fillRect(x * scale, y * scale, scale, scale);
+    }
+  }, [pixels]);
+
   return (
-    <svg
-      viewBox={`0 0 ${HAND_GRID_COLS} ${HAND_GRID_ROWS}`}
-      className="w-full h-auto"
-      shapeRendering="crispEdges"
-    >
-      {pixels.map(([x, y, shade], idx) => (
-        <rect
-          key={idx}
-          x={x}
-          y={y}
-          width={1.04}
-          height={1.04}
-          fill={`rgba(235, 235, 240, ${Math.min(1, shade * 1.15)})`}
-        />
-      ))}
-    </svg>
+    <canvas
+      ref={canvasRef}
+      style={{ imageRendering: "pixelated" }}
+      className="w-full h-auto block"
+    />
   );
 });
 
@@ -84,14 +94,14 @@ export function PixelHandsOverlay() {
         style={{ y: targetY, x: leftReachX }}
         className="fixed -left-3 top-0 w-[180px] opacity-85 will-change-transform"
       >
-        <StaticHandSvg pixels={LEFT_HAND_PIXELS} />
+        <PixelHandCanvas pixels={LEFT_HAND_PIXELS} />
       </motion.div>
 
       <motion.div
         style={{ y: targetY, x: rightReachX }}
         className="fixed -right-3 top-0 w-[180px] opacity-85 will-change-transform"
       >
-        <StaticHandSvg pixels={RIGHT_HAND_PIXELS} />
+        <PixelHandCanvas pixels={RIGHT_HAND_PIXELS} />
       </motion.div>
     </div>
   );
