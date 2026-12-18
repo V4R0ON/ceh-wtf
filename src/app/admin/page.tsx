@@ -5,6 +5,7 @@ import { Shield, KeyRound, Star, Bell, Send, XCircle, Users, MessageSquare } fro
 import { Navbar } from "@/components/Navbar";
 import { Footer } from "@/components/Footer";
 import { useLanguage } from "@/context/LanguageContext";
+import { csrfFetch } from "@/lib/csrfClient";
 
 interface AdminUser {
   id: number;
@@ -64,7 +65,7 @@ export default function AdminPanelPage() {
   }, []);
 
   const postAction = async (payload: Record<string, unknown>, msg: string) => {
-    const res = await fetch("/api/admin", {
+    const res = await csrfFetch("/api/admin", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(payload),

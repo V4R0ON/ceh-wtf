@@ -32,6 +32,7 @@ import { useTheme } from "@/context/ThemeContext";
 import { useCart } from "@/context/CartContext";
 import { AuthModal } from "@/components/AuthModal";
 import { DISCORD_URL } from "@/data/cheatData";
+import { csrfFetch } from "@/lib/csrfClient";
 
 function DiscordGlyph({ className = "h-3 w-3" }: { className?: string }) {
   return (
@@ -68,7 +69,7 @@ export function Navbar() {
   const [userMenuOpen, setUserMenuOpen] = useState(false);
 
   useEffect(() => {
-    fetch("/api/auth/me")
+    fetch("/api/auth/me", { cache: "no-store" })
       .then((r) => r.json())
       .then((d) => {
         if (d?.user) setUser(d.user);
@@ -78,7 +79,7 @@ export function Navbar() {
 
   const handleLogout = async () => {
     setUserMenuOpen(false);
-    await fetch("/api/auth/logout", { method: "POST" }).catch(() => {});
+    await csrfFetch("/api/auth/logout", { method: "POST" }).catch(() => {});
     setUser(null);
   };
 

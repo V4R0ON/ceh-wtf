@@ -16,6 +16,7 @@ import {
 import { Navbar } from "@/components/Navbar";
 import { Footer } from "@/components/Footer";
 import { useLanguage } from "@/context/LanguageContext";
+import { csrfFetch, getCsrfToken } from "@/lib/csrfClient";
 
 const G2A_PLAN_URLS: Record<string, string> = {
   "cheat-1d": "https://www.g2a.com/binance-gift-card-5-usdt-key-i10000301475014",
@@ -83,10 +84,18 @@ export default function PayOrderPage() {
   // Ephemeral link: expire if user leaves page while still pending_upload
   useEffect(() => {
     if (!order || order.status !== "pending_upload") return;
+    let cachedCsrf = "";
+    getCsrfToken()
+      .then((t) => {
+        cachedCsrf = t;
+      })
+      .catch(() => {});
+
     const handleUnload = () => {
+      if (!cachedCsrf) return;
       navigator.sendBeacon(
         `/api/orders/${token}`,
-        new Blob([JSON.stringify({ action: "expire" })], {
+        new Blob([JSON.stringify({ action: "expire", csrfToken: cachedCsrf })], {
           type: "application/json",
         })
       );
@@ -98,13 +107,21 @@ export default function PayOrderPage() {
   const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
+    if (file.size > 3_100_000) {
+      setError(
+        lang === "ar"
+          ? "حجم الصورة يتجاوز الحد المسموح (3 ميجابايت)."
+          : "Screenshot exceeds the maximum allowed size (3 MB)."
+      );
+      return;
+    }
     setUploading(true);
     setError(null);
 
     const reader = new FileReader();
     reader.onload = async () => {
       try {
-        const res = await fetch(`/api/orders/${token}`, {
+        const res = await csrfFetch(`/api/orders/${token}`, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
@@ -130,7 +147,7 @@ export default function PayOrderPage() {
   const handleSendChat = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!chatInput.trim()) return;
-    await fetch(`/api/orders/${token}`, {
+    const res = await csrfFetch(`/api/orders/${token}`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
@@ -139,11 +156,24 @@ export default function PayOrderPage() {
         isG2aCode: order?.payment_method === "g2a",
       }),
     });
+    if (!res.ok) {
+      const data = await res.json().catch(() => ({}));
+      setError(data.error || "Failed to send message");
+      return;
+    }
     setChatInput("");
     fetchOrder();
   };
 
-  const parsedItems = order ? (JSON.parse(order.items_json) as { id: string; productName: string; quantity: number; usd: number }[]) : [];
+  let parsedItems: { id: string; productName: string; quantity: number; usd: number }[] = [];
+  if (order?.items_json) {
+    try {
+      const parsed = JSON.parse(order.items_json);
+      if (Array.isArray(parsed)) parsedItems = parsed;
+    } catch {
+      parsedItems = [];
+    }
+  }
   const firstG2aUrl = parsedItems[0] ? G2A_PLAN_URLS[parsedItems[0].id] || "https://www.g2a.com/binance-gift-card-p10000301475" : "https://www.g2a.com/binance-gift-card-p10000301475";
 
   return (

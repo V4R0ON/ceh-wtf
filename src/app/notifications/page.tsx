@@ -6,6 +6,7 @@ import { Inbox, KeyRound, ExternalLink, Bell } from "lucide-react";
 import { Navbar } from "@/components/Navbar";
 import { Footer } from "@/components/Footer";
 import { useLanguage } from "@/context/LanguageContext";
+import { csrfFetch } from "@/lib/csrfClient";
 
 interface NotificationItem {
   id: number;
@@ -32,12 +33,12 @@ export default function NotificationsPage() {
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    fetch("/api/notifications")
+    fetch("/api/notifications", { cache: "no-store" })
       .then((r) => r.json())
       .then((d) => {
         setNotifs(d.notifications || []);
         setOrders(d.orders || []);
-        fetch("/api/notifications", { method: "POST" }).catch(() => {});
+        csrfFetch("/api/notifications", { method: "POST" }).catch(() => {});
       })
       .finally(() => setLoading(false));
   }, []);

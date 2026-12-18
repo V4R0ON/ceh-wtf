@@ -2,70 +2,132 @@ import crypto from "crypto";
 import { NextRequest, NextResponse } from "next/server";
 import { ensureAuthTables, getDbPool } from "@/lib/db";
 import { getSessionUser } from "@/lib/session";
-import { checkRateLimit } from "@/lib/security";
+import { validateAndPriceCartItems } from "@/lib/catalog";
+import {
+  checkRateLimit,
+  getAuthSecret,
+  getClientIp,
+  logSecurityEvent,
+  verifyCsrfRequest,
+} from "@/lib/security";
+
+const ALLOWED_TURNSTILE_HOSTS = new Set(["ceh.wtf", "www.ceh.wtf"]);
+const NO_STORE_HEADERS = {
+  "Cache-Control": "no-store",
+  "Referrer-Policy": "no-referrer",
+};
 
 export async function POST(req: NextRequest) {
   const user = await getSessionUser(req);
   if (!user) {
-    return NextResponse.json({ error: "Please sign in first." }, { status: 401 });
+    return NextResponse.json(
+      { error: "Please sign in first." },
+      { status: 401, headers: NO_STORE_HEADERS }
+    );
   }
 
-  if (!checkRateLimit(`order_create:${user.id}`, 8, 60_000)) {
+  const ip = getClientIp(req);
+  if (
+    !checkRateLimit(`order_create_user:${user.id}`, 8, 60_000) ||
+    !checkRateLimit(`order_create_ip:${ip}`, 20, 60_000)
+  ) {
+    logSecurityEvent("order_create_rate_limited", { userId: user.id, ip });
     return NextResponse.json(
       { error: "Too many orders created. Please wait a minute." },
-      { status: 429 }
+      { status: 429, headers: NO_STORE_HEADERS }
+    );
+  }
+
+  let body: Record<string, unknown>;
+  try {
+    body = (await req.json()) as Record<string, unknown>;
+  } catch {
+    return NextResponse.json(
+      { error: "Invalid request payload." },
+      { status: 400, headers: NO_STORE_HEADERS }
+    );
+  }
+
+  if (!verifyCsrfRequest(req, typeof body?.csrfToken === "string" ? body.csrfToken : null)) {
+    logSecurityEvent("order_create_csrf_failed", { userId: user.id, ip });
+    return NextResponse.json(
+      { error: "Invalid or expired CSRF token.", code: "CSRF_INVALID" },
+      { status: 403, headers: NO_STORE_HEADERS }
     );
   }
 
   try {
-    const body = await req.json();
-    const turnstileToken = String(body?.turnstileToken || "");
+    const turnstileToken = String(body?.turnstileToken || "").trim();
     const secretKey = process.env.TURNSTILE_SECRET_KEY;
 
-    if (secretKey) {
-      if (!turnstileToken) {
-        return NextResponse.json(
-          { error: "Please complete the security verification." },
-          { status: 400 }
-        );
-      }
-      const verifyRes = await fetch(
-        "https://challenges.cloudflare.com/turnstile/v0/siteverify",
-        {
-          method: "POST",
-          headers: { "Content-Type": "application/x-www-form-urlencoded" },
-          body: new URLSearchParams({
-            secret: secretKey,
-            response: turnstileToken,
-          }),
-        }
+    // Fail-closed: Turnstile secret must be configured
+    if (!secretKey) {
+      logSecurityEvent("turnstile_secret_missing", { userId: user.id });
+      return NextResponse.json(
+        { error: "Security verification is temporarily unavailable." },
+        { status: 503, headers: NO_STORE_HEADERS }
       );
-      const verifyData = await verifyRes.json();
-      if (!verifyData?.success) {
-        const codes = Array.isArray(verifyData?.["error-codes"])
-          ? verifyData["error-codes"].join(", ")
-          : "unknown";
-        return NextResponse.json(
-          { error: `Bot verification failed (${codes}). Please try again.` },
-          { status: 403 }
-        );
+    }
+
+    if (!turnstileToken || turnstileToken.length > 4096) {
+      return NextResponse.json(
+        { error: "Please complete the security verification." },
+        { status: 400, headers: NO_STORE_HEADERS }
+      );
+    }
+
+    const verifyRes = await fetch(
+      "https://challenges.cloudflare.com/turnstile/v0/siteverify",
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/x-www-form-urlencoded" },
+        body: new URLSearchParams({
+          secret: secretKey,
+          response: turnstileToken,
+          remoteip: ip,
+        }),
       }
+    );
+    const verifyData = await verifyRes.json();
+    const hostOk =
+      process.env.NODE_ENV !== "production" ||
+      !verifyData?.hostname ||
+      ALLOWED_TURNSTILE_HOSTS.has(String(verifyData.hostname).toLowerCase());
+
+    if (!verifyData?.success || !hostOk) {
+      const codes = Array.isArray(verifyData?.["error-codes"])
+        ? verifyData["error-codes"].join(", ")
+        : hostOk
+        ? "unknown"
+        : "hostname-mismatch";
+      logSecurityEvent("turnstile_failed", { userId: user.id, ip, codes });
+      return NextResponse.json(
+        { error: `Bot verification failed (${codes}). Please try again.` },
+        { status: 403, headers: NO_STORE_HEADERS }
+      );
     }
 
-    const paymentMethod = body?.paymentMethod === "g2a" ? "g2a" : "egypt";
-    const items = Array.isArray(body?.items) ? body.items : [];
-    if (items.length === 0) {
-      return NextResponse.json({ error: "Cart is empty." }, { status: 400 });
+    const paymentMethod = body?.paymentMethod;
+    if (paymentMethod !== "egypt" && paymentMethod !== "g2a") {
+      return NextResponse.json(
+        { error: "Invalid payment method." },
+        { status: 400, headers: NO_STORE_HEADERS }
+      );
     }
 
-    const totalUsd = Number(body?.totalUsd || 0);
-    if (!Number.isFinite(totalUsd) || totalUsd <= 0) {
-      return NextResponse.json({ error: "Invalid total." }, { status: 400 });
+    // Server-side authoritative pricing & validation (never trust client totalUsd)
+    const pricing = validateAndPriceCartItems(body?.items);
+    if (!pricing.ok) {
+      logSecurityEvent("order_invalid_cart", { userId: user.id, ip });
+      return NextResponse.json(
+        { error: pricing.error },
+        { status: 400, headers: NO_STORE_HEADERS }
+      );
     }
 
     const raw = crypto.randomBytes(48).toString("hex");
     const sig = crypto
-      .createHmac("sha256", process.env.AUTH_SECRET || "secret")
+      .createHmac("sha256", getAuthSecret())
       .update(`${user.id}:${raw}`)
       .digest("hex");
     const orderToken = `${raw}${sig}`;
@@ -75,16 +137,35 @@ export async function POST(req: NextRequest) {
     await pool.execute(
       `INSERT INTO orders (order_token, user_id, payment_method, items_json, total_usd, status)
        VALUES (?, ?, ?, ?, ?, 'pending_upload')`,
-      [orderToken, user.id, paymentMethod, JSON.stringify(items), totalUsd]
+      [
+        orderToken,
+        user.id,
+        paymentMethod,
+        JSON.stringify(pricing.items),
+        pricing.totalUsd,
+      ]
     );
 
-    return NextResponse.json({
-      ok: true,
-      orderToken,
-      payUrl: `/pay/${orderToken}`,
+    logSecurityEvent("order_created", {
+      userId: user.id,
+      paymentMethod,
+      totalUsd: pricing.totalUsd,
+      itemCount: pricing.items.length,
     });
+
+    return NextResponse.json(
+      {
+        ok: true,
+        orderToken,
+        payUrl: `/pay/${orderToken}`,
+      },
+      { headers: NO_STORE_HEADERS }
+    );
   } catch (err) {
     console.error("Create order error:", err);
-    return NextResponse.json({ error: "Failed to create order." }, { status: 500 });
+    return NextResponse.json(
+      { error: "Failed to create order." },
+      { status: 500, headers: NO_STORE_HEADERS }
+    );
   }
 }

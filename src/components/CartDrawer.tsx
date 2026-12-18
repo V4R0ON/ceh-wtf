@@ -6,6 +6,7 @@ import { motion, AnimatePresence } from "framer-motion";
 import { X, Trash2, Plus, Minus, ShoppingBag, CreditCard, Globe2 } from "lucide-react";
 import { useCart } from "@/context/CartContext";
 import { useLanguage } from "@/context/LanguageContext";
+import { csrfFetch } from "@/lib/csrfClient";
 
 export function CartDrawer() {
   const { items, isOpen, setIsOpen, removeItem, updateQty, clearCart, totalUsd } = useCart();
@@ -65,13 +66,12 @@ export function CartDrawer() {
     setLoadingMethod(paymentMethod);
     setError(null);
     try {
-      const res = await fetch("/api/orders/create", {
+      const res = await csrfFetch("/api/orders/create", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           paymentMethod,
           items,
-          totalUsd,
           turnstileToken,
         }),
       });

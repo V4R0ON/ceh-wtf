@@ -1,11 +1,44 @@
 import { NextRequest, NextResponse } from "next/server";
-import { ensureAuthTables, getDbPool, UserRole } from "@/lib/db";
+import {
+  ensureAuthTables,
+  getDbPool,
+  isSuperOwner,
+  recordAuditLog,
+  UserRole,
+} from "@/lib/db";
 import { getSessionUser } from "@/lib/session";
+import {
+  checkRateLimit,
+  decryptSensitive,
+  encryptSensitive,
+  getClientIp,
+  isPositiveInt,
+  logSecurityEvent,
+  verifyCsrfRequest,
+} from "@/lib/security";
+
+const ALLOWED_ROLES = new Set<UserRole>(["user", "support", "head_admin", "owner"]);
+const ALLOWED_UNITS = new Set(["hours", "days", "weeks", "months", "years", "lifetime"]);
+
+const NO_STORE_HEADERS = {
+  "Cache-Control": "no-store",
+  "Referrer-Policy": "no-referrer",
+};
 
 export async function GET(req: NextRequest) {
   const user = await getSessionUser(req);
   if (!user || user.role === "user") {
-    return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+    return NextResponse.json(
+      { error: "Forbidden" },
+      { status: 403, headers: NO_STORE_HEADERS }
+    );
+  }
+
+  if (!checkRateLimit(`admin_get:${user.id}`, 60, 60_000)) {
+    return NextResponse.json(
+      { error: "Too many requests." },
+      { status: 429, headers: NO_STORE_HEADERS }
+    );
   }
 
   await ensureAuthTables();
@@ -20,150 +53,494 @@ export async function GET(req: NextRequest) {
     usersList = uRows as unknown[];
   }
 
-  const orderSelect =
-    user.role === "support"
-      ? `SELECT o.id, o.order_token, o.payment_method, o.status, o.created_at, u.display_name, u.avatar_url
-         FROM orders o JOIN users u ON u.id = o.user_id ORDER BY o.id DESC LIMIT 100`
-      : `SELECT o.*, u.display_name, u.avatar_url, u.account_identifier, u.provider
-         FROM orders o JOIN users u ON u.id = o.user_id ORDER BY o.id DESC LIMIT 100`;
+  if (user.role === "support") {
+    // Support role: strictly no order_token, no totals, no items, no payment codes, no keys
+    const [ordersRows] = await pool.execute(
+      `SELECT o.id, o.payment_method, o.status, o.created_at, u.display_name, u.avatar_url
+       FROM orders o JOIN users u ON u.id = o.user_id
+       ORDER BY o.id DESC LIMIT 100`
+    );
+    const [msgsRows] = await pool.execute(
+      `SELECT id, order_id, sender_role, message, created_at
+       FROM order_messages
+       WHERE is_sensitive = 0
+       ORDER BY id ASC LIMIT 500`
+    );
+    return NextResponse.json(
+      {
+        role: user.role,
+        users: [],
+        orders: ordersRows,
+        messages: msgsRows,
+      },
+      { headers: NO_STORE_HEADERS }
+    );
+  }
 
-  const [ordersRows] = await pool.execute(orderSelect);
-  const [msgsRows] = await pool.execute(
-    `SELECT * FROM order_messages ORDER BY id ASC`
+  const [ordersRowsRaw] = await pool.execute(
+    `SELECT o.id, o.user_id, o.payment_method, o.items_json, o.total_usd, o.status,
+            o.g2a_code, o.delivered_key, o.rating, o.created_at, o.updated_at,
+            u.display_name, u.avatar_url, u.account_identifier, u.provider
+     FROM orders o JOIN users u ON u.id = o.user_id
+     ORDER BY o.id DESC LIMIT 100`
   );
 
-  return NextResponse.json({
-    role: user.role,
-    users: usersList,
-    orders: ordersRows,
-    messages: msgsRows,
-  });
+  const ordersRows = (ordersRowsRaw as Record<string, unknown>[]).map((row) => ({
+    ...row,
+    g2a_code: decryptSensitive(row.g2a_code as string | null),
+    delivered_key: decryptSensitive(row.delivered_key as string | null),
+  }));
+
+  const [msgsRows] = await pool.execute(
+    `SELECT id, order_id, sender_user_id, sender_role, is_sensitive, message, created_at
+     FROM order_messages ORDER BY id ASC LIMIT 500`
+  );
+
+  return NextResponse.json(
+    {
+      role: user.role,
+      users: usersList,
+      orders: ordersRows,
+      messages: msgsRows,
+    },
+    { headers: NO_STORE_HEADERS }
+  );
 }
 
 export async function POST(req: NextRequest) {
   const user = await getSessionUser(req);
   if (!user || user.role === "user") {
-    return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+    return NextResponse.json(
+      { error: "Forbidden" },
+      { status: 403, headers: NO_STORE_HEADERS }
+    );
+  }
+
+  const ip = getClientIp(req);
+  if (!checkRateLimit(`admin_post:${user.id}`, 30, 60_000)) {
+    return NextResponse.json(
+      { error: "Too many requests." },
+      { status: 429, headers: NO_STORE_HEADERS }
+    );
+  }
+
+  let body: Record<string, unknown>;
+  try {
+    body = (await req.json()) as Record<string, unknown>;
+  } catch {
+    return NextResponse.json(
+      { error: "Invalid request payload." },
+      { status: 400, headers: NO_STORE_HEADERS }
+    );
+  }
+
+  if (!verifyCsrfRequest(req, typeof body?.csrfToken === "string" ? body.csrfToken : null)) {
+    logSecurityEvent("admin_csrf_failed", { userId: user.id, role: user.role, ip });
+    return NextResponse.json(
+      { error: "Invalid or expired CSRF token.", code: "CSRF_INVALID" },
+      { status: 403, headers: NO_STORE_HEADERS }
+    );
   }
 
   await ensureAuthTables();
   const pool = getDbPool();
-  const body = await req.json();
   const action = body?.action;
 
   if (action === "set_role") {
     if (user.role !== "owner") {
-      return NextResponse.json({ error: "Owner only" }, { status: 403 });
+      return NextResponse.json(
+        { error: "Owner only" },
+        { status: 403, headers: NO_STORE_HEADERS }
+      );
     }
     const targetUserId = Number(body?.targetUserId);
-    const newRole = body?.role as UserRole;
-    if (!["user", "support", "head_admin", "owner"].includes(newRole)) {
-      return NextResponse.json({ error: "Invalid role" }, { status: 400 });
+    const newRole = String(body?.role || "") as UserRole;
+    if (!isPositiveInt(targetUserId) || !ALLOWED_ROLES.has(newRole)) {
+      return NextResponse.json(
+        { error: "Invalid user or role" },
+        { status: 400, headers: NO_STORE_HEADERS }
+      );
     }
-    await pool.execute(`UPDATE users SET role = ? WHERE id = ?`, [
-      newRole,
+    if (targetUserId === user.id) {
+      return NextResponse.json(
+        { error: "Cannot change your own role" },
+        { status: 400, headers: NO_STORE_HEADERS }
+      );
+    }
+
+    const [tRows] = await pool.execute(
+      `SELECT id, provider, account_identifier, provider_user_id, role FROM users WHERE id = ? LIMIT 1`,
+      [targetUserId]
+    );
+    const target = (tRows as {
+      id: number;
+      provider: string;
+      account_identifier: string;
+      provider_user_id: string | null;
+      role: string;
+    }[])[0];
+    if (!target) {
+      return NextResponse.json(
+        { error: "User not found" },
+        { status: 404, headers: NO_STORE_HEADERS }
+      );
+    }
+    if (isSuperOwner(target.provider, target.account_identifier, target.provider_user_id)) {
+      return NextResponse.json(
+        { error: "Cannot modify super owner role" },
+        { status: 403, headers: NO_STORE_HEADERS }
+      );
+    }
+
+    await pool.execute(`UPDATE users SET role = ? WHERE id = ?`, [newRole, targetUserId]);
+    await recordAuditLog({
+      actorUserId: user.id,
+      actorRole: user.role,
+      action: "set_role",
+      targetType: "user",
+      targetId: targetUserId,
+      metadata: { fromRole: target.role, toRole: newRole },
+      ipAddress: ip,
+    });
+    logSecurityEvent("admin_role_changed", {
+      actorId: user.id,
       targetUserId,
-    ]);
-    return NextResponse.json({ ok: true });
+      newRole,
+      ip,
+    });
+    return NextResponse.json({ ok: true }, { headers: NO_STORE_HEADERS });
   }
 
   if (action === "reply_chat") {
     const orderId = Number(body?.orderId);
     const message = String(body?.message || "").trim().slice(0, 1000);
-    if (!message) return NextResponse.json({ error: "Empty" }, { status: 400 });
+    if (!isPositiveInt(orderId) || !message) {
+      return NextResponse.json(
+        { error: "Invalid order or empty message" },
+        { status: 400, headers: NO_STORE_HEADERS }
+      );
+    }
+    const [oRows] = await pool.execute(
+      `SELECT id, status FROM orders WHERE id = ? LIMIT 1`,
+      [orderId]
+    );
+    const order = (oRows as { id: number; status: string }[])[0];
+    if (!order) {
+      return NextResponse.json(
+        { error: "Order not found" },
+        { status: 404, headers: NO_STORE_HEADERS }
+      );
+    }
+    if (order.status === "closed" || order.status === "expired") {
+      return NextResponse.json(
+        { error: "Order chat is closed" },
+        { status: 409, headers: NO_STORE_HEADERS }
+      );
+    }
+
     await pool.execute(
-      `INSERT INTO order_messages (order_id, sender_user_id, sender_role, message)
-       VALUES (?, ?, ?, ?)`,
+      `INSERT INTO order_messages (order_id, sender_user_id, sender_role, is_sensitive, message)
+       VALUES (?, ?, ?, 0, ?)`,
       [orderId, user.id, user.role, message]
     );
-    return NextResponse.json({ ok: true });
+    return NextResponse.json({ ok: true }, { headers: NO_STORE_HEADERS });
   }
 
   if (action === "close_chat") {
     const orderId = Number(body?.orderId);
-    await pool.execute(`UPDATE orders SET status = 'closed' WHERE id = ?`, [
-      orderId,
-    ]);
-    return NextResponse.json({ ok: true });
+    if (!isPositiveInt(orderId)) {
+      return NextResponse.json(
+        { error: "Invalid order ID" },
+        { status: 400, headers: NO_STORE_HEADERS }
+      );
+    }
+    const [result] = await pool.execute(
+      `UPDATE orders SET status = 'closed' WHERE id = ? AND status != 'closed'`,
+      [orderId]
+    );
+    if (((result as { affectedRows?: number })?.affectedRows ?? 0) === 0) {
+      return NextResponse.json(
+        { error: "Order not found or already closed" },
+        { status: 404, headers: NO_STORE_HEADERS }
+      );
+    }
+    await recordAuditLog({
+      actorUserId: user.id,
+      actorRole: user.role,
+      action: "close_chat",
+      targetType: "order",
+      targetId: orderId,
+      ipAddress: ip,
+    });
+    return NextResponse.json({ ok: true }, { headers: NO_STORE_HEADERS });
   }
 
   if (user.role === "support") {
-    return NextResponse.json({ error: "Insufficient role" }, { status: 403 });
+    return NextResponse.json(
+      { error: "Insufficient role" },
+      { status: 403, headers: NO_STORE_HEADERS }
+    );
   }
 
   if (action === "rate_order") {
     const orderId = Number(body?.orderId);
-    const rating = Math.max(1, Math.min(5, Number(body?.rating || 5)));
-    await pool.execute(`UPDATE orders SET rating = ? WHERE id = ?`, [
-      rating,
+    const ratingRaw = Number(body?.rating);
+    if (!isPositiveInt(orderId) || !Number.isInteger(ratingRaw) || ratingRaw < 1 || ratingRaw > 5) {
+      return NextResponse.json(
+        { error: "Invalid order ID or rating (1-5)" },
+        { status: 400, headers: NO_STORE_HEADERS }
+      );
+    }
+    const [result] = await pool.execute(`UPDATE orders SET rating = ? WHERE id = ?`, [
+      ratingRaw,
       orderId,
     ]);
-    return NextResponse.json({ ok: true });
+    if (((result as { affectedRows?: number })?.affectedRows ?? 0) === 0) {
+      return NextResponse.json(
+        { error: "Order not found" },
+        { status: 404, headers: NO_STORE_HEADERS }
+      );
+    }
+    await recordAuditLog({
+      actorUserId: user.id,
+      actorRole: user.role,
+      action: "rate_order",
+      targetType: "order",
+      targetId: orderId,
+      metadata: { rating: ratingRaw },
+      ipAddress: ip,
+    });
+    return NextResponse.json({ ok: true }, { headers: NO_STORE_HEADERS });
   }
 
   if (action === "send_notification") {
-    const targetUserId = Number(body?.targetUserId);
-    const orderId = body?.orderId ? Number(body.orderId) : null;
-    const title = String(body?.title || "إشعار من الإدارة").slice(0, 180);
-    const msgBody = String(body?.body || "").trim();
-    if (!msgBody) return NextResponse.json({ error: "Empty" }, { status: 400 });
+    const orderIdRaw = body?.orderId ? Number(body.orderId) : null;
+    let targetUserId = Number(body?.targetUserId);
+    const title = String(body?.title || "إشعار من الإدارة").trim().slice(0, 180);
+    const msgBody = String(body?.body || "").trim().slice(0, 2000);
+    if (!msgBody) {
+      return NextResponse.json(
+        { error: "Empty notification message" },
+        { status: 400, headers: NO_STORE_HEADERS }
+      );
+    }
+
+    if (orderIdRaw !== null) {
+      if (!isPositiveInt(orderIdRaw)) {
+        return NextResponse.json(
+          { error: "Invalid order ID" },
+          { status: 400, headers: NO_STORE_HEADERS }
+        );
+      }
+      const [oRows] = await pool.execute(
+        `SELECT user_id FROM orders WHERE id = ? LIMIT 1`,
+        [orderIdRaw]
+      );
+      const orderOwner = (oRows as { user_id: number }[])[0]?.user_id;
+      if (!orderOwner) {
+        return NextResponse.json(
+          { error: "Order not found" },
+          { status: 404, headers: NO_STORE_HEADERS }
+        );
+      }
+      // Bind notification strictly to the actual order owner
+      targetUserId = orderOwner;
+    } else if (!isPositiveInt(targetUserId)) {
+      return NextResponse.json(
+        { error: "Invalid target user ID" },
+        { status: 400, headers: NO_STORE_HEADERS }
+      );
+    }
+
     await pool.execute(
       `INSERT INTO notifications (user_id, title, body, order_id) VALUES (?, ?, ?, ?)`,
-      [targetUserId, title, msgBody, orderId]
+      [targetUserId, title, msgBody, orderIdRaw]
     );
-    return NextResponse.json({ ok: true });
+    await recordAuditLog({
+      actorUserId: user.id,
+      actorRole: user.role,
+      action: "send_notification",
+      targetType: "user",
+      targetId: targetUserId,
+      metadata: { orderId: orderIdRaw },
+      ipAddress: ip,
+    });
+    return NextResponse.json({ ok: true }, { headers: NO_STORE_HEADERS });
   }
 
   if (action === "generate_key") {
     const orderId = Number(body?.orderId);
-    const targetUserId = Number(body?.targetUserId);
-    const duration = Number(body?.duration || 30);
-    const unit = String(body?.unit || "days");
-    const sellerKey = process.env.SELLER_KEY || "d2bfa19077e41f9f04cb3adb74bce844";
+    const unit = String(body?.unit || "days").toLowerCase();
+    const durationRaw = Number(body?.duration ?? 30);
 
-    const genRes = await fetch(
-      "https://nxdev.store/ROBRUNPanal/api/discord/generate.php",
-      {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          "X-Seller-Key": sellerKey,
-        },
-        body: JSON.stringify({
-          sellerkey: sellerKey,
-          duration: unit === "lifetime" ? 1 : duration,
-          unit,
-          amount: 1,
-          level: 1,
-          max_devices: 1,
-          note: `Order #${orderId}`,
-        }),
+    if (!isPositiveInt(orderId)) {
+      return NextResponse.json(
+        { error: "Invalid order ID" },
+        { status: 400, headers: NO_STORE_HEADERS }
+      );
+    }
+    if (!ALLOWED_UNITS.has(unit)) {
+      return NextResponse.json(
+        { error: "Invalid duration unit" },
+        { status: 400, headers: NO_STORE_HEADERS }
+      );
+    }
+    const duration =
+      unit === "lifetime"
+        ? 1
+        : Number.isSafeInteger(durationRaw) && durationRaw >= 1 && durationRaw <= 3650
+        ? durationRaw
+        : null;
+    if (duration === null) {
+      return NextResponse.json(
+        { error: "Invalid duration value" },
+        { status: 400, headers: NO_STORE_HEADERS }
+      );
+    }
+
+    // No hardcoded secret fallback — fail closed
+    const sellerKey = process.env.SELLER_KEY;
+    if (!sellerKey) {
+      logSecurityEvent("seller_key_missing", { actorId: user.id });
+      return NextResponse.json(
+        { error: "License generator is not configured on the server." },
+        { status: 500, headers: NO_STORE_HEADERS }
+      );
+    }
+
+    // Fetch authoritative order owner and prevent double-issuance race condition
+    const [oRows] = await pool.execute(
+      `SELECT id, user_id, status, delivered_key FROM orders WHERE id = ? LIMIT 1`,
+      [orderId]
+    );
+    const order = (oRows as {
+      id: number;
+      user_id: number;
+      status: string;
+      delivered_key: string | null;
+    }[])[0];
+    if (!order) {
+      return NextResponse.json(
+        { error: "Order not found" },
+        { status: 404, headers: NO_STORE_HEADERS }
+      );
+    }
+    if (order.status === "completed" || order.delivered_key) {
+      return NextResponse.json(
+        { error: "A key has already been generated for this order." },
+        { status: 409, headers: NO_STORE_HEADERS }
+      );
+    }
+    if (order.status === "closed" || order.status === "expired") {
+      return NextResponse.json(
+        { error: "Cannot generate a key for a closed or expired order." },
+        { status: 409, headers: NO_STORE_HEADERS }
+      );
+    }
+
+    // Atomically reserve order status before calling external generator API
+    const [lockRes] = await pool.execute(
+      `UPDATE orders SET status = 'completed'
+       WHERE id = ? AND status IN ('pending_upload', 'pending_review') AND delivered_key IS NULL`,
+      [orderId]
+    );
+    if (((lockRes as { affectedRows?: number })?.affectedRows ?? 0) === 0) {
+      return NextResponse.json(
+        { error: "Order is already being processed." },
+        { status: 409, headers: NO_STORE_HEADERS }
+      );
+    }
+
+    try {
+      const genRes = await fetch(
+        "https://nxdev.store/ROBRUNPanal/api/discord/generate.php",
+        {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            "X-Seller-Key": sellerKey,
+          },
+          body: JSON.stringify({
+            sellerkey: sellerKey,
+            duration,
+            unit,
+            amount: 1,
+            level: 1,
+            max_devices: 1,
+            note: `Order #${orderId}`,
+          }),
+        }
+      );
+
+      if (!genRes.ok) {
+        throw new Error(`Generator HTTP ${genRes.status}`);
       }
-    );
 
-    const genData = await genRes.json();
-    const generatedKey =
-      genData?.keys?.[0] ||
-      genData?.key ||
-      (Array.isArray(genData?.data) ? genData.data[0] : null) ||
-      JSON.stringify(genData).slice(0, 120);
+      const genData = await genRes.json();
+      const rawKey =
+        genData?.keys?.[0] ||
+        genData?.key ||
+        (Array.isArray(genData?.data) ? genData.data[0] : null);
 
-    await pool.execute(
-      `UPDATE orders SET delivered_key = ?, status = 'completed' WHERE id = ?`,
-      [generatedKey, orderId]
-    );
-    await pool.execute(
-      `INSERT INTO notifications (user_id, title, body, order_id) VALUES (?, ?, ?, ?)`,
-      [
-        targetUserId,
-        "تم تسليم مفتاح التفعيل الخاص بك",
-        `كود التفعيل الخاص بطلبك #${orderId}: ${generatedKey}`,
+      if (typeof rawKey !== "string" || rawKey.trim().length < 4 || rawKey.length > 200) {
+        throw new Error("Generator returned an invalid key payload");
+      }
+
+      const generatedKey = rawKey.trim();
+
+      await pool.execute(`UPDATE orders SET delivered_key = ? WHERE id = ?`, [
+        encryptSensitive(generatedKey),
         orderId,
-      ]
-    );
+      ]);
+      await pool.execute(
+        `INSERT INTO notifications (user_id, title, body, order_id) VALUES (?, ?, ?, ?)`,
+        [
+          order.user_id,
+          "تم تسليم مفتاح التفعيل الخاص بك",
+          `كود التفعيل الخاص بطلبك #${orderId}: ${generatedKey}`,
+          orderId,
+        ]
+      );
 
-    return NextResponse.json({ ok: true, key: generatedKey });
+      await recordAuditLog({
+        actorUserId: user.id,
+        actorRole: user.role,
+        action: "generate_key",
+        targetType: "order",
+        targetId: orderId,
+        metadata: { unit, duration, ownerUserId: order.user_id },
+        ipAddress: ip,
+      });
+      logSecurityEvent("admin_key_generated", {
+        actorId: user.id,
+        orderId,
+        unit,
+        duration,
+      });
+
+      return NextResponse.json(
+        { ok: true, key: generatedKey },
+        { headers: NO_STORE_HEADERS }
+      );
+    } catch (genErr) {
+      // Revert reservation cleanly on generator failure
+      await pool
+        .execute(
+          `UPDATE orders SET status = ? WHERE id = ? AND delivered_key IS NULL`,
+          [order.status, orderId]
+        )
+        .catch(() => {});
+      console.error("Key generation failed:", genErr);
+      logSecurityEvent("admin_key_generation_failed", { actorId: user.id, orderId });
+      return NextResponse.json(
+        { error: "Failed to generate license key. Please retry." },
+        { status: 502, headers: NO_STORE_HEADERS }
+      );
+    }
   }
 
-  return NextResponse.json({ error: "Unknown action" }, { status: 400 });
+  return NextResponse.json(
+    { error: "Unknown action" },
+    { status: 400, headers: NO_STORE_HEADERS }
+  );
 }

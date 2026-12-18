@@ -313,11 +313,19 @@ export function Footer() {
 
         <div className="mt-8 flex flex-col justify-between gap-2 border-t border-black/[0.06] dark:border-white/[0.08] pt-6 text-[12px] text-[#86868b] dark:text-[#71717a] sm:flex-row">
           <p>© {new Date().getFullYear()} Viagra Cheat. All rights reserved.</p>
-          <p>
-            {lang === "ar"
-              ? "الاشتراكات والاستفسارات عبر تذاكر الديسكورد الرسمي فقط."
-              : "Subscriptions & inquiries via official Discord tickets only."}
-          </p>
+          <div className="flex flex-wrap items-center gap-4">
+            <Link
+              href="/privacy"
+              className="hover:text-[#1d1d1f] dark:hover:text-white transition-colors underline underline-offset-4"
+            >
+              {lang === "ar" ? "سياسة الخصوصية والكوكيز" : "Privacy & Cookies"}
+            </Link>
+            <p>
+              {lang === "ar"
+                ? "الاشتراكات والاستفسارات عبر تذاكر الديسكورد الرسمي فقط."
+                : "Subscriptions & inquiries via official Discord tickets only."}
+            </p>
+          </div>
         </div>
       </div>
     </footer>
