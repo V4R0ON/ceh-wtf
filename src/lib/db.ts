@@ -29,11 +29,13 @@ export async function ensureAuthTables() {
       provider ENUM('discord', 'gmail') NOT NULL,
       account_identifier VARCHAR(255) NOT NULL,
       display_name VARCHAR(120) NULL,
+      avatar_url VARCHAR(512) NULL,
       created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
       last_login TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
       UNIQUE KEY uq_provider_account (provider, account_identifier)
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
   `);
+  await pool.execute(`ALTER TABLE users ADD COLUMN IF NOT EXISTS avatar_url VARCHAR(512) NULL;`).catch(() => {});
 
   await pool.execute(`
     CREATE TABLE IF NOT EXISTS login_sessions (

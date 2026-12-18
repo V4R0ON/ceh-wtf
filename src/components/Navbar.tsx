@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import Marquee from "react-fast-marquee";
 import { motion, AnimatePresence } from "framer-motion";
@@ -21,6 +21,9 @@ import {
   Gift,
   KeyRound,
   User,
+  ShoppingBag,
+  LogOut,
+  ChevronDown,
 } from "lucide-react";
 import { useLanguage } from "@/context/LanguageContext";
 import { useTheme } from "@/context/ThemeContext";
@@ -45,12 +48,36 @@ function ViagraHexGlyph({ className = "h-3 w-3" }: { className?: string }) {
   );
 }
 
+interface AuthUser {
+  provider: string;
+  identifier: string;
+  displayName: string;
+  avatarUrl: string;
+}
+
 export function Navbar() {
   const { lang, setLang } = useLanguage();
   const { theme, toggleTheme } = useTheme();
   const { totalCount, setIsOpen: setCartOpen } = useCart();
   const [mobileOpen, setMobileOpen] = useState(false);
   const [authOpen, setAuthOpen] = useState(false);
+  const [user, setUser] = useState<AuthUser | null>(null);
+  const [userMenuOpen, setUserMenuOpen] = useState(false);
+
+  useEffect(() => {
+    fetch("/api/auth/me")
+      .then((r) => r.json())
+      .then((d) => {
+        if (d?.user) setUser(d.user);
+      })
+      .catch(() => {});
+  }, []);
+
+  const handleLogout = async () => {
+    setUserMenuOpen(false);
+    await fetch("/api/auth/logout", { method: "POST" }).catch(() => {});
+    setUser(null);
+  };
 
   const navLinks = [
     { href: "/#products", labelAr: "الشيتات", labelEn: "Suite", icon: <Layers className="h-3.5 w-3.5" /> },
@@ -215,18 +242,84 @@ export function Navbar() {
               </button>
             </div>
 
-            {/* Login Button */}
-            <button
-              type="button"
-              onClick={() => setAuthOpen(true)}
-              aria-label="Sign In"
-              className="inline-flex items-center gap-1.5 rounded-full bg-[#1d1d1f] dark:bg-white px-3.5 py-1.5 text-[12px] font-semibold text-white dark:text-[#09090b] transition-transform active:scale-95"
-            >
-              <User className="h-3.5 w-3.5" />
-              <span className="hidden sm:inline">
-                {lang === "ar" ? "تسجيل الدخول" : "Sign In"}
-              </span>
-            </button>
+            {/* Auth / User Profile Pill */}
+            {user ? (
+              <div className="relative">
+                <button
+                  type="button"
+                  onClick={() => setUserMenuOpen(!userMenuOpen)}
+                  className="inline-flex items-center gap-2 rounded-full bg-[#1d1d1f] dark:bg-white ps-1.5 pe-3 py-1 text-[12px] font-semibold text-white dark:text-[#09090b] transition-transform active:scale-95"
+                >
+                  {user.avatarUrl ? (
+                    <img
+                      src={user.avatarUrl}
+                      alt={user.displayName}
+                      className="h-6 w-6 rounded-full object-cover"
+                    />
+                  ) : (
+                    <span className="flex h-6 w-6 items-center justify-center rounded-full bg-white/20 dark:bg-black/15 text-[11px] font-bold">
+                      {user.displayName.charAt(0).toUpperCase()}
+                    </span>
+                  )}
+                  <span className="hidden sm:inline max-w-[110px] truncate">
+                    {user.displayName}
+                  </span>
+                  <ChevronDown className="h-3 w-3 opacity-70" />
+                </button>
+
+                <AnimatePresence>
+                  {userMenuOpen && (
+                    <motion.div
+                      initial={{ opacity: 0, y: 6, scale: 0.96 }}
+                      animate={{ opacity: 1, y: 0, scale: 1 }}
+                      exit={{ opacity: 0, y: 4, scale: 0.96 }}
+                      transition={{ duration: 0.15 }}
+                      className="silver-card absolute end-0 mt-2 w-44 overflow-hidden rounded-2xl p-1.5 shadow-xl z-50"
+                    >
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setUserMenuOpen(false);
+                          setCartOpen(true);
+                        }}
+                        className="flex w-full items-center justify-between rounded-xl px-3 py-2 text-[13px] font-medium text-[#1d1d1f] dark:text-white hover:bg-[#f5f5f7] dark:hover:bg-white/[0.08]"
+                      >
+                        <span className="flex items-center gap-2">
+                          <ShoppingBag className="h-4 w-4" />
+                          <span>{lang === "ar" ? "السلة" : "Cart"}</span>
+                        </span>
+                        {totalCount > 0 && (
+                          <span className="rounded-full bg-[#1d1d1f] dark:bg-white px-2 py-0.5 text-[10px] font-bold text-white dark:text-[#09090b]">
+                            {totalCount}
+                          </span>
+                        )}
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={handleLogout}
+                        className="flex w-full items-center gap-2 rounded-xl px-3 py-2 text-[13px] font-medium text-rose-600 dark:text-rose-400 hover:bg-rose-500/10"
+                      >
+                        <LogOut className="h-4 w-4" />
+                        <span>{lang === "ar" ? "تسجيل الخروج" : "Sign Out"}</span>
+                      </button>
+                    </motion.div>
+                  )}
+                </AnimatePresence>
+              </div>
+            ) : (
+              <button
+                type="button"
+                onClick={() => setAuthOpen(true)}
+                aria-label="Sign In"
+                className="inline-flex items-center gap-1.5 rounded-full bg-[#1d1d1f] dark:bg-white px-3.5 py-1.5 text-[12px] font-semibold text-white dark:text-[#09090b] transition-transform active:scale-95"
+              >
+                <User className="h-3.5 w-3.5" />
+                <span className="hidden sm:inline">
+                  {lang === "ar" ? "تسجيل الدخول" : "Sign In"}
+                </span>
+              </button>
+            )}
 
             <button
               type="button"

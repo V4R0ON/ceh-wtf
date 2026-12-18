@@ -23,6 +23,7 @@ export async function GET(
   try {
     let accountIdentifier = "";
     let displayName = "";
+    let avatarUrl = "";
     let dbProvider: "discord" | "gmail" = "discord";
 
     if (provider === "discord") {
@@ -40,7 +41,7 @@ export async function GET(
       });
       const tokenData = await tokenRes.json();
       if (!tokenData.access_token) {
-        return NextResponse.redirect(`${origin}/?login=error_token`);
+        return NextResponse.redirect(`${origin}/`);
       }
 
       const userRes = await fetch("https://discord.com/api/users/@me", {
@@ -49,6 +50,9 @@ export async function GET(
       const user = await userRes.json();
       accountIdentifier = user.email || `${user.username}#${user.id}`;
       displayName = user.global_name || user.username || "Discord User";
+      avatarUrl = user.avatar
+        ? `https://cdn.discordapp.com/avatars/${user.id}/${user.avatar}.png?size=128`
+        : "";
     } else if (provider === "google") {
       dbProvider = "gmail";
       const tokenRes = await fetch("https://oauth2.googleapis.com/token", {
@@ -64,7 +68,7 @@ export async function GET(
       });
       const tokenData = await tokenRes.json();
       if (!tokenData.access_token) {
-        return NextResponse.redirect(`${origin}/?login=error_token`);
+        return NextResponse.redirect(`${origin}/`);
       }
 
       const userRes = await fetch("https://www.googleapis.com/oauth2/v2/userinfo", {
@@ -73,8 +77,9 @@ export async function GET(
       const user = await userRes.json();
       accountIdentifier = user.email || user.id;
       displayName = user.name || user.email || "Google User";
+      avatarUrl = user.picture || "";
     } else {
-      return NextResponse.redirect(`${origin}/?login=error_provider`);
+      return NextResponse.redirect(`${origin}/`);
     }
 
     const ip =
@@ -91,10 +96,10 @@ export async function GET(
       await ensureAuthTables();
       const pool = getDbPool();
       await pool.execute(
-        `INSERT INTO users (provider, account_identifier, display_name)
-         VALUES (?, ?, ?)
-         ON DUPLICATE KEY UPDATE display_name = VALUES(display_name), last_login = CURRENT_TIMESTAMP`,
-        [dbProvider, accountIdentifier, displayName]
+        `INSERT INTO users (provider, account_identifier, display_name, avatar_url)
+         VALUES (?, ?, ?, ?)
+         ON DUPLICATE KEY UPDATE display_name = VALUES(display_name), avatar_url = VALUES(avatar_url), last_login = CURRENT_TIMESTAMP`,
+        [dbProvider, accountIdentifier, displayName, avatarUrl]
       );
 
       const [rows] = await pool.execute(
@@ -115,7 +120,7 @@ export async function GET(
       console.error("OAuth DB log error:", dbErr);
     }
 
-    const res = NextResponse.redirect(`${origin}/?login=success`);
+    const res = NextResponse.redirect(`${origin}/`);
     res.cookies.delete("viagra_oauth_state");
     res.cookies.set("viagra_session", rawSessionToken, {
       httpOnly: true,
@@ -127,6 +132,6 @@ export async function GET(
     return res;
   } catch (err) {
     console.error("OAuth callback error:", err);
-    return NextResponse.redirect(`${origin}/?login=error_server`);
+    return NextResponse.redirect(`${origin}/`);
   }
 }
