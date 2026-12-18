@@ -24,6 +24,8 @@ import {
   ShoppingBag,
   LogOut,
   ChevronDown,
+  Inbox,
+  Shield,
 } from "lucide-react";
 import { useLanguage } from "@/context/LanguageContext";
 import { useTheme } from "@/context/ThemeContext";
@@ -53,6 +55,7 @@ interface AuthUser {
   identifier: string;
   displayName: string;
   avatarUrl: string;
+  role: "user" | "support" | "head_admin" | "owner";
 }
 
 export function Navbar() {
@@ -151,12 +154,10 @@ export function Navbar() {
       {/* MAIN FROSTED GLASS NAVBAR */}
       <header className="w-full ios-glass border-b border-black/[0.06] dark:border-white/[0.08]">
         <div className="mx-auto flex h-14 max-w-6xl items-center justify-between px-4 sm:px-6">
-          {/* Brand / Logo -> Opens Secure Login Modal */}
-          <button
-            type="button"
-            onClick={() => setAuthOpen(true)}
-            className="flex items-center gap-2.5 transition-transform duration-150 active:scale-[0.97] cursor-pointer"
-            title={lang === "ar" ? "تسجيل الدخول" : "Sign In"}
+          {/* Brand / Logo -> Normal Home Link */}
+          <Link
+            href="/"
+            className="flex items-center gap-2.5 transition-transform duration-150 active:scale-[0.97]"
           >
             <div className="h-8 w-8 overflow-hidden rounded-[9px] border border-black/10 dark:border-white/15 bg-black shadow-xs">
               <img
@@ -168,7 +169,7 @@ export function Navbar() {
             <span className="text-[15px] font-semibold tracking-tight text-[#1d1d1f] dark:text-white">
               Viagra Cheat
             </span>
-          </button>
+          </Link>
 
           {/* Desktop Nav */}
           <nav className="hidden lg:flex items-center gap-0.5">
@@ -294,6 +295,26 @@ export function Navbar() {
                           </span>
                         )}
                       </button>
+
+                      <Link
+                        href="/notifications"
+                        onClick={() => setUserMenuOpen(false)}
+                        className="flex w-full items-center gap-2 rounded-xl px-3 py-2 text-[13px] font-medium text-[#1d1d1f] dark:text-white hover:bg-[#f5f5f7] dark:hover:bg-white/[0.08]"
+                      >
+                        <Inbox className="h-4 w-4" />
+                        <span>{lang === "ar" ? "صندوق الوارد" : "Inbox"}</span>
+                      </Link>
+
+                      {user.role !== "user" && (
+                        <Link
+                          href="/admin"
+                          onClick={() => setUserMenuOpen(false)}
+                          className="flex w-full items-center gap-2 rounded-xl px-3 py-2 text-[13px] font-semibold text-[#1d1d1f] dark:text-white hover:bg-[#f5f5f7] dark:hover:bg-white/[0.08]"
+                        >
+                          <Shield className="h-4 w-4" />
+                          <span>{lang === "ar" ? "تحكم" : "Admin Panel"}</span>
+                        </Link>
+                      )}
 
                       <button
                         type="button"

@@ -44,12 +44,13 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
       const existing = prev.find((i) => i.id === item.id);
       if (existing) {
         return prev.map((i) =>
-          i.id === item.id ? { ...i, quantity: i.quantity + 1 } : i
+          i.id === item.id
+            ? { ...i, quantity: Math.min(1_000_000_000, i.quantity + 1) }
+            : i
         );
       }
       return [...prev, { ...item, quantity: 1 }];
     });
-    setIsOpen(true);
   };
 
   const removeItem = (id: string) => {

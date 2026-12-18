@@ -1,15 +1,51 @@
 "use client";
 
-import React from "react";
+import React, { useState } from "react";
+import { useRouter } from "next/navigation";
 import { motion, AnimatePresence } from "framer-motion";
-import { X, Trash2, Plus, Minus, ShoppingBag, ArrowUpRight } from "lucide-react";
+import { X, Trash2, Plus, Minus, ShoppingBag, CreditCard, Globe2 } from "lucide-react";
 import { useCart } from "@/context/CartContext";
 import { useLanguage } from "@/context/LanguageContext";
-import { DISCORD_URL } from "@/data/cheatData";
 
 export function CartDrawer() {
   const { items, isOpen, setIsOpen, removeItem, updateQty, clearCart, totalUsd } = useCart();
   const { lang } = useLanguage();
+  const router = useRouter();
+  const [loadingMethod, setLoadingMethod] = useState<"egypt" | "g2a" | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  const handleCheckout = async (paymentMethod: "egypt" | "g2a") => {
+    setLoadingMethod(paymentMethod);
+    setError(null);
+    try {
+      const res = await fetch("/api/orders/create", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          paymentMethod,
+          items,
+          totalUsd,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setError(
+          res.status === 401
+            ? lang === "ar"
+              ? "يرجى تسجيل الدخول أولاً لإتمام الشراء"
+              : "Please sign in first to checkout"
+            : data.error || "Checkout failed"
+        );
+      } else {
+        setIsOpen(false);
+        router.push(data.payUrl);
+      }
+    } catch {
+      setError(lang === "ar" ? "حدث خطأ في الاتصال" : "Connection error");
+    } finally {
+      setLoadingMethod(null);
+    }
+  };
 
   return (
     <AnimatePresence>
@@ -29,7 +65,6 @@ export function CartDrawer() {
             onClick={(e) => e.stopPropagation()}
             className="silver-card w-full max-w-3xl overflow-hidden rounded-[26px] border border-black/[0.08] dark:border-white/[0.12] bg-white dark:bg-[#111114] shadow-2xl"
           >
-            {/* Banner Header */}
             <div className="flex items-center justify-between border-b border-black/[0.06] dark:border-white/[0.08] px-6 py-4">
               <div className="flex items-center gap-2.5">
                 <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-[#f5f5f7] dark:bg-white/[0.08] border border-black/[0.06] dark:border-white/[0.1]">
@@ -42,14 +77,13 @@ export function CartDrawer() {
               <button
                 type="button"
                 onClick={() => setIsOpen(false)}
-                className="flex h-8 w-8 items-center justify-center rounded-full bg-[#f5f5f7] dark:bg-white/[0.08] text-[#1d1d1f] dark:text-white hover:bg-[#e5e5ea] dark:hover:bg-white/[0.14]"
+                className="flex h-8 w-8 items-center justify-center rounded-full bg-[#f5f5f7] dark:bg-white/[0.08] text-[#1d1d1f] dark:text-white"
               >
                 <X className="h-4 w-4" />
               </button>
             </div>
 
-            {/* Items Grid */}
-            <div className="max-h-[55vh] overflow-y-auto p-6">
+            <div className="max-h-[52vh] overflow-y-auto p-6">
               {items.length === 0 ? (
                 <div className="flex flex-col items-center justify-center py-12 text-center text-[#86868b]">
                   <ShoppingBag className="h-10 w-10 mb-3 opacity-40" />
@@ -82,7 +116,7 @@ export function CartDrawer() {
                         >
                           <Minus className="h-3 w-3" />
                         </button>
-                        <span className="w-5 text-center text-[13px] font-semibold tabular-nums text-[#1d1d1f] dark:text-white">
+                        <span className="min-w-6 text-center text-[13px] font-semibold tabular-nums text-[#1d1d1f] dark:text-white">
                           {item.quantity}
                         </span>
                         <button
@@ -104,9 +138,14 @@ export function CartDrawer() {
                   ))}
                 </div>
               )}
+
+              {error && (
+                <p className="mt-4 text-center text-[13px] font-medium text-rose-500">
+                  {error}
+                </p>
+              )}
             </div>
 
-            {/* Wide Banner Footer */}
             {items.length > 0 && (
               <div className="flex flex-col gap-4 border-t border-black/[0.06] dark:border-white/[0.08] bg-[#f5f5f7]/60 dark:bg-white/[0.03] px-6 py-4 sm:flex-row sm:items-center sm:justify-between">
                 <div className="flex items-baseline gap-2">
@@ -118,25 +157,46 @@ export function CartDrawer() {
                   </span>
                 </div>
 
-                <div className="flex items-center gap-2.5">
+                <div className="flex flex-wrap items-center gap-2">
                   <button
                     type="button"
                     onClick={clearCart}
-                    className="rounded-xl bg-white dark:bg-white/[0.08] px-4 py-2.5 text-[13px] font-semibold text-[#1d1d1f] dark:text-white border border-black/[0.08] dark:border-white/[0.1]"
+                    className="rounded-xl bg-white dark:bg-white/[0.08] px-3.5 py-2.5 text-[12px] font-semibold text-[#1d1d1f] dark:text-white border border-black/[0.08] dark:border-white/[0.1]"
                   >
-                    {lang === "ar" ? "إفراغ السلة" : "Clear"}
+                    {lang === "ar" ? "إفراغ" : "Clear"}
                   </button>
-                  <a
-                    href={DISCORD_URL}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-[#1d1d1f] dark:bg-white px-6 py-2.5 text-[13px] font-semibold text-white dark:text-[#09090b] shadow-sm"
+
+                  <button
+                    type="button"
+                    disabled={loadingMethod !== null}
+                    onClick={() => handleCheckout("egypt")}
+                    className="inline-flex items-center gap-1.5 rounded-xl bg-[#1d1d1f] dark:bg-white px-4 py-2.5 text-[12px] font-semibold text-white dark:text-[#09090b] disabled:opacity-60"
                   >
+                    <CreditCard className="h-3.5 w-3.5" />
                     <span>
-                      {lang === "ar" ? "إتمام الشراء عبر تذكرة" : "Checkout via Ticket"}
+                      {loadingMethod === "egypt"
+                        ? "..."
+                        : lang === "ar"
+                        ? "دفع مصري"
+                        : "Egypt Pay"}
                     </span>
-                    <ArrowUpRight className="h-4 w-4" />
-                  </a>
+                  </button>
+
+                  <button
+                    type="button"
+                    disabled={loadingMethod !== null}
+                    onClick={() => handleCheckout("g2a")}
+                    className="inline-flex items-center gap-1.5 rounded-xl bg-[#1d1d1f] dark:bg-white px-4 py-2.5 text-[12px] font-semibold text-white dark:text-[#09090b] disabled:opacity-60"
+                  >
+                    <Globe2 className="h-3.5 w-3.5" />
+                    <span>
+                      {loadingMethod === "g2a"
+                        ? "..."
+                        : lang === "ar"
+                        ? "دفع خارجي (G2A)"
+                        : "Global (G2A)"}
+                    </span>
+                  </button>
                 </div>
               </div>
             )}
