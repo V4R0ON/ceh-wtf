@@ -373,10 +373,15 @@ export async function POST(
       );
     }
 
+    // Never store raw G2A gift card codes in plaintext inside order_messages
+    const storedMessage = submittingG2aCode
+      ? "[Encrypted G2A gift card code submitted for admin review]"
+      : message;
+
     await pool.execute(
       `INSERT INTO order_messages (order_id, sender_user_id, sender_role, is_sensitive, message)
        VALUES (?, ?, ?, ?, ?)`,
-      [order.id, user.id, user.role, submittingG2aCode ? 1 : 0, message]
+      [order.id, user.id, user.role, submittingG2aCode ? 1 : 0, storedMessage]
     );
 
     return NextResponse.json({ ok: true }, { headers: NO_STORE_HEADERS });

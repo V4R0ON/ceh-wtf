@@ -18,6 +18,7 @@ export default function PrivacyPolicyPage() {
     { name: "viagra_lang", typeAr: "تفضيلات اللغة", typeEn: "Language preference", ttl: "365d" },
     { name: "viagra_theme", typeAr: "تفضيلات المظهر", typeEn: "Theme preference", ttl: "365d" },
     { name: "viagra_menu_c1 / c2 / grad", typeAr: "تفضيلات ألوان المعاينة", typeEn: "Preview UI theme colors", ttl: "365d" },
+    { name: "viagra_cookie_notice", typeAr: "حفظ إغلاق إشعار الكوكيز", typeEn: "Cookie notice acknowledgment", ttl: "365d" },
   ];
 
   return (
@@ -84,8 +85,8 @@ export default function PrivacyPolicyPage() {
             </h2>
             <p className="text-[14px] leading-relaxed text-[#424245] dark:text-[#d4d4d8]">
               {lang === "ar"
-                ? "نستخدم البيانات لتقديم الخدمة وتوثيق الدخول ومعالجة الطلبات ومنع الاحتيال والروبوتات (عبر Cloudflare Turnstile) ولا نبيع بياناتك لأي طرف ثالث. يحق لك وفق GDPR ونظام حماية البيانات الشخصية طلب الوصول لبياناتك أو تصحيحها أو حذفها أو نقلها أو الاعتراض على المعالجة عبر فتح تذكرة دعم أو التواصل مع مسؤول الخصوصية."
-                : "We process data strictly to operate authentication, fulfill orders, prevent fraud and bots (via Cloudflare Turnstile), and deliver support. We never sell personal data. Under GDPR and PDPL, you have the right to access, rectify, erase, restrict, export, or object to processing by contacting support."}
+                ? "نستخدم البيانات لتقديم الخدمة وتوثيق الدخول ومعالجة الطلبات ومنع الاحتيال والروبوتات (عبر Cloudflare Turnstile) ولا نبيع بياناتك لأي طرف ثالث. يحق لك وفق GDPR ونظام حماية البيانات الشخصية طلب الوصول لبياناتك أو تصحيحها أو حذفها أو نقلها أو الاعتراض على المعالجة. يمكنك تصدير بياناتك أو حذف حسابك ذاتياً وإنهاء كل الجلسات من صفحة صندوق الوارد (/notifications)."
+                : "We process data strictly to operate authentication, fulfill orders, prevent fraud and bots (via Cloudflare Turnstile), and deliver support. We never sell personal data. Under GDPR and PDPL, you can export your data, revoke all sessions, or permanently delete your account directly from your Inbox (/notifications)."}
             </p>
           </section>
 

@@ -6,6 +6,7 @@ import {
   recordAuditLog,
   UserRole,
 } from "@/lib/db";
+import { resolveOrderKeyPlan } from "@/lib/catalog";
 import { getSessionUser } from "@/lib/session";
 import {
   checkRateLimit,
@@ -44,6 +45,42 @@ export async function GET(req: NextRequest) {
   await ensureAuthTables();
   const pool = getDbPool();
 
+  // Optional per-order message loading to avoid global chat truncation
+  const orderIdParam = req.nextUrl.searchParams.get("orderId");
+  if (orderIdParam !== null) {
+    const requestedOrderId = Number(orderIdParam);
+    if (!isPositiveInt(requestedOrderId)) {
+      return NextResponse.json(
+        { error: "Invalid orderId" },
+        { status: 400, headers: NO_STORE_HEADERS }
+      );
+    }
+
+    const [msgsRaw] =
+      user.role === "support"
+        ? await pool.execute(
+            `SELECT m.id, m.order_id, m.sender_role, m.message, m.created_at
+             FROM order_messages m
+             JOIN orders o ON o.id = m.order_id
+             WHERE m.order_id = ? AND m.is_sensitive = 0 AND o.payment_method != 'g2a'
+             ORDER BY m.id DESC LIMIT 150`,
+            [requestedOrderId]
+          )
+        : await pool.execute(
+            `SELECT id, order_id, sender_user_id, sender_role, is_sensitive, message, created_at
+             FROM order_messages
+             WHERE order_id = ?
+             ORDER BY id DESC LIMIT 150`,
+            [requestedOrderId]
+          );
+
+    const messages = (msgsRaw as Record<string, unknown>[]).reverse();
+    return NextResponse.json(
+      { role: user.role, orderId: requestedOrderId, messages },
+      { headers: NO_STORE_HEADERS }
+    );
+  }
+
   let usersList: unknown[] = [];
   if (user.role === "owner") {
     const [uRows] = await pool.execute(
@@ -54,24 +91,25 @@ export async function GET(req: NextRequest) {
   }
 
   if (user.role === "support") {
-    // Support role: strictly no order_token, no totals, no items, no payment codes, no keys
+    // Support role: strictly no order_token, no totals, no items, no payment codes, no keys, no G2A legacy messages
     const [ordersRows] = await pool.execute(
       `SELECT o.id, o.payment_method, o.status, o.created_at, u.display_name, u.avatar_url
        FROM orders o JOIN users u ON u.id = o.user_id
        ORDER BY o.id DESC LIMIT 100`
     );
-    const [msgsRows] = await pool.execute(
-      `SELECT id, order_id, sender_role, message, created_at
-       FROM order_messages
-       WHERE is_sensitive = 0
-       ORDER BY id ASC LIMIT 500`
+    const [msgsRaw] = await pool.execute(
+      `SELECT m.id, m.order_id, m.sender_role, m.message, m.created_at
+       FROM order_messages m
+       JOIN orders o ON o.id = m.order_id
+       WHERE m.is_sensitive = 0 AND o.payment_method != 'g2a'
+       ORDER BY m.id DESC LIMIT 200`
     );
     return NextResponse.json(
       {
         role: user.role,
         users: [],
         orders: ordersRows,
-        messages: msgsRows,
+        messages: (msgsRaw as Record<string, unknown>[]).reverse(),
       },
       { headers: NO_STORE_HEADERS }
     );
@@ -91,9 +129,9 @@ export async function GET(req: NextRequest) {
     delivered_key: decryptSensitive(row.delivered_key as string | null),
   }));
 
-  const [msgsRows] = await pool.execute(
+  const [msgsRaw] = await pool.execute(
     `SELECT id, order_id, sender_user_id, sender_role, is_sensitive, message, created_at
-     FROM order_messages ORDER BY id ASC LIMIT 500`
+     FROM order_messages ORDER BY id DESC LIMIT 200`
   );
 
   return NextResponse.json(
@@ -101,7 +139,7 @@ export async function GET(req: NextRequest) {
       role: user.role,
       users: usersList,
       orders: ordersRows,
-      messages: msgsRows,
+      messages: (msgsRaw as Record<string, unknown>[]).reverse(),
     },
     { headers: NO_STORE_HEADERS }
   );
@@ -370,30 +408,9 @@ export async function POST(req: NextRequest) {
 
   if (action === "generate_key") {
     const orderId = Number(body?.orderId);
-    const unit = String(body?.unit || "days").toLowerCase();
-    const durationRaw = Number(body?.duration ?? 30);
-
     if (!isPositiveInt(orderId)) {
       return NextResponse.json(
         { error: "Invalid order ID" },
-        { status: 400, headers: NO_STORE_HEADERS }
-      );
-    }
-    if (!ALLOWED_UNITS.has(unit)) {
-      return NextResponse.json(
-        { error: "Invalid duration unit" },
-        { status: 400, headers: NO_STORE_HEADERS }
-      );
-    }
-    const duration =
-      unit === "lifetime"
-        ? 1
-        : Number.isSafeInteger(durationRaw) && durationRaw >= 1 && durationRaw <= 3650
-        ? durationRaw
-        : null;
-    if (duration === null) {
-      return NextResponse.json(
-        { error: "Invalid duration value" },
         { status: 400, headers: NO_STORE_HEADERS }
       );
     }
@@ -408,14 +425,15 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    // Fetch authoritative order owner and prevent double-issuance race condition
+    // Fetch authoritative order owner, paid items, and prevent double-issuance race condition
     const [oRows] = await pool.execute(
-      `SELECT id, user_id, status, delivered_key FROM orders WHERE id = ? LIMIT 1`,
+      `SELECT id, user_id, items_json, status, delivered_key FROM orders WHERE id = ? LIMIT 1`,
       [orderId]
     );
     const order = (oRows as {
       id: number;
       user_id: number;
+      items_json: string;
       status: string;
       delivered_key: string | null;
     }[])[0];
@@ -435,6 +453,36 @@ export async function POST(req: NextRequest) {
       return NextResponse.json(
         { error: "Cannot generate a key for a closed or expired order." },
         { status: 409, headers: NO_STORE_HEADERS }
+      );
+    }
+
+    // Bind generated key duration strictly to the customer's paid order plan
+    const paidPlan = resolveOrderKeyPlan(order.items_json);
+    const allowOwnerOverride = user.role === "owner" && body?.overridePlan === true;
+    let unit = paidPlan?.unit || "";
+    let duration = paidPlan?.duration || 0;
+
+    if (allowOwnerOverride && body?.unit) {
+      const requestedUnit = String(body.unit).toLowerCase();
+      const requestedDuration = Number(body.duration ?? 30);
+      if (
+        !ALLOWED_UNITS.has(requestedUnit) ||
+        (requestedUnit !== "lifetime" &&
+          (!Number.isSafeInteger(requestedDuration) || requestedDuration < 1 || requestedDuration > 3650))
+      ) {
+        return NextResponse.json(
+          { error: "Invalid override duration or unit" },
+          { status: 400, headers: NO_STORE_HEADERS }
+        );
+      }
+      unit = requestedUnit;
+      duration = requestedUnit === "lifetime" ? 1 : requestedDuration;
+    }
+
+    if (!unit || !duration) {
+      return NextResponse.json(
+        { error: "Unable to verify purchased plan duration for this order." },
+        { status: 400, headers: NO_STORE_HEADERS }
       );
     }
 
@@ -461,7 +509,6 @@ export async function POST(req: NextRequest) {
             "X-Seller-Key": sellerKey,
           },
           body: JSON.stringify({
-            sellerkey: sellerKey,
             duration,
             unit,
             amount: 1,
@@ -469,6 +516,7 @@ export async function POST(req: NextRequest) {
             max_devices: 1,
             note: `Order #${orderId}`,
           }),
+          signal: AbortSignal.timeout(12_000),
         }
       );
 
@@ -492,12 +540,13 @@ export async function POST(req: NextRequest) {
         encryptSensitive(generatedKey),
         orderId,
       ]);
+      // Do NOT store plaintext license key inside notifications.body — read decrypted key from orders table
       await pool.execute(
         `INSERT INTO notifications (user_id, title, body, order_id) VALUES (?, ?, ?, ?)`,
         [
           order.user_id,
           "تم تسليم مفتاح التفعيل الخاص بك",
-          `كود التفعيل الخاص بطلبك #${orderId}: ${generatedKey}`,
+          `تم تسليم كود التفعيل الخاص بطلبك #${orderId}. يمكنك عرضه ونسخه من سجل الطلبات أو صفحة الفاتورة.`,
           orderId,
         ]
       );
@@ -508,7 +557,12 @@ export async function POST(req: NextRequest) {
         action: "generate_key",
         targetType: "order",
         targetId: orderId,
-        metadata: { unit, duration, ownerUserId: order.user_id },
+        metadata: {
+          unit,
+          duration,
+          ownerUserId: order.user_id,
+          override: allowOwnerOverride && Boolean(body?.unit),
+        },
         ipAddress: ip,
       });
       logSecurityEvent("admin_key_generated", {

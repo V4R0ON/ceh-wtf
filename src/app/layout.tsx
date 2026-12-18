@@ -5,6 +5,7 @@ import { LanguageProvider } from "@/context/LanguageContext";
 import { ThemeProvider } from "@/context/ThemeContext";
 import { CartProvider } from "@/context/CartContext";
 import { CartDrawer } from "@/components/CartDrawer";
+import { CookieNotice } from "@/components/CookieNotice";
 
 const inter = Inter({
   subsets: ["latin"],
@@ -132,6 +133,7 @@ export default function RootLayout({
             <CartProvider>
               {children}
               <CartDrawer />
+              <CookieNotice />
             </CartProvider>
           </LanguageProvider>
         </ThemeProvider>

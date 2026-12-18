@@ -87,9 +87,11 @@ export function CartDrawer() {
               : "Please sign in first to checkout"
             : data.error || `Error (${res.status})`
         );
-      } else {
+      } else if (typeof data?.payUrl === "string" && data.payUrl.startsWith("/pay/")) {
         setIsOpen(false);
         router.push(data.payUrl);
+      } else {
+        setError(lang === "ar" ? "استجابة غير متوقعة من الخادم" : "Unexpected server response");
       }
     } catch {
       setError(lang === "ar" ? "حدث خطأ في الاتصال" : "Connection error");

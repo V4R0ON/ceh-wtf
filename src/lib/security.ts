@@ -3,7 +3,8 @@ import type { NextRequest } from "next/server";
 
 const CSRF_MAX_AGE_MS = 30 * 60 * 1000;
 const RATE_MAP_MAX_KEYS = 10_000;
-const ENC_PREFIX = "enc:v1:";
+const ENC_V1_PREFIX = "enc:v1:";
+const ENC_V2_PREFIX = "enc:v2:";
 
 export function getAuthSecret(): string {
   const secret = process.env.AUTH_SECRET;
@@ -13,33 +14,46 @@ export function getAuthSecret(): string {
   return secret;
 }
 
-function getEncryptionKey(): Buffer {
+function getEncryptionKeyV1(): Buffer {
   return crypto.createHash("sha256").update(`data-enc-v1:${getAuthSecret()}`).digest();
+}
+
+function getEncryptionKeyV2(): Buffer | null {
+  const dedicated = process.env.DATA_ENCRYPTION_KEY;
+  if (!dedicated || dedicated.length < 16) return null;
+  return crypto.createHash("sha256").update(`data-enc-v2:${dedicated}`).digest();
 }
 
 export function encryptSensitive(plaintext: string): string {
   if (!plaintext) return plaintext;
-  if (plaintext.startsWith(ENC_PREFIX)) return plaintext;
+  if (plaintext.startsWith(ENC_V2_PREFIX) || plaintext.startsWith(ENC_V1_PREFIX)) {
+    return plaintext;
+  }
+  const v2Key = getEncryptionKeyV2();
+  const key = v2Key || getEncryptionKeyV1();
+  const prefix = v2Key ? ENC_V2_PREFIX : ENC_V1_PREFIX;
   const iv = crypto.randomBytes(12);
-  const cipher = crypto.createCipheriv("aes-256-gcm", getEncryptionKey(), iv);
+  const cipher = crypto.createCipheriv("aes-256-gcm", key, iv);
   const encrypted = Buffer.concat([cipher.update(plaintext, "utf8"), cipher.final()]);
   const tag = cipher.getAuthTag();
-  return `${ENC_PREFIX}${iv.toString("hex")}:${tag.toString("hex")}:${encrypted.toString("hex")}`;
+  return `${prefix}${iv.toString("hex")}:${tag.toString("hex")}:${encrypted.toString("hex")}`;
 }
 
 export function decryptSensitive(value: string | null | undefined): string | null {
   if (value === null || value === undefined) return null;
-  if (!value.startsWith(ENC_PREFIX)) return value;
+  const isV2 = value.startsWith(ENC_V2_PREFIX);
+  const isV1 = value.startsWith(ENC_V1_PREFIX);
+  if (!isV2 && !isV1) return value;
+
   try {
-    const rest = value.slice(ENC_PREFIX.length);
+    const key = isV2 ? getEncryptionKeyV2() : getEncryptionKeyV1();
+    if (!key) return null;
+    const prefix = isV2 ? ENC_V2_PREFIX : ENC_V1_PREFIX;
+    const rest = value.slice(prefix.length);
     const parts = rest.split(":");
     if (parts.length !== 3) return null;
     const [ivHex, tagHex, dataHex] = parts;
-    const decipher = crypto.createDecipheriv(
-      "aes-256-gcm",
-      getEncryptionKey(),
-      Buffer.from(ivHex, "hex")
-    );
+    const decipher = crypto.createDecipheriv("aes-256-gcm", key, Buffer.from(ivHex, "hex"));
     decipher.setAuthTag(Buffer.from(tagHex, "hex"));
     const decrypted = Buffer.concat([
       decipher.update(Buffer.from(dataHex, "hex")),
@@ -217,6 +231,18 @@ export function isPositiveInt(value: unknown): value is number {
   return typeof value === "number" && Number.isSafeInteger(value) && value > 0;
 }
 
+const ALERT_EVENTS = new Set([
+  "oauth_state_invalid",
+  "oauth_unverified_email",
+  "admin_csrf_failed",
+  "admin_role_changed",
+  "admin_key_generation_failed",
+  "seller_key_missing",
+  "turnstile_secret_missing",
+  "proof_duplicate_rejected",
+  "order_create_rate_limited",
+]);
+
 export function logSecurityEvent(
   event: string,
   meta: Record<string, string | number | boolean | null | undefined>
@@ -229,4 +255,17 @@ export function logSecurityEvent(
     ...meta,
   };
   console.info(JSON.stringify(entry));
+
+  // Optional webhook alerting (active only when SECURITY_ALERT_WEBHOOK_URL is configured)
+  const webhookUrl = process.env.SECURITY_ALERT_WEBHOOK_URL;
+  if (webhookUrl && webhookUrl.startsWith("https://") && ALERT_EVENTS.has(event)) {
+    fetch(webhookUrl, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        content: `[ceh.wtf security] ${event} (${entry.ts})`,
+      }),
+      signal: AbortSignal.timeout(4_000),
+    }).catch(() => {});
+  }
 }

@@ -47,8 +47,8 @@ export default function AdminPanelPage() {
   const [notifText, setNotifText] = useState("");
   const [toast, setToast] = useState<string | null>(null);
 
-  const loadData = async () => {
-    const res = await fetch("/api/admin");
+  const loadData = async (orderIdToLoad?: number) => {
+    const res = await fetch("/api/admin", { cache: "no-store" });
     if (!res.ok) {
       setRole("forbidden");
       return;
@@ -57,7 +57,24 @@ export default function AdminPanelPage() {
     setRole(d.role);
     setUsers(d.users || []);
     setOrders(d.orders || []);
+    if (orderIdToLoad) {
+      const mRes = await fetch(`/api/admin?orderId=${orderIdToLoad}`, { cache: "no-store" });
+      if (mRes.ok) {
+        const md = await mRes.json();
+        setMessages(md.messages || []);
+        return;
+      }
+    }
     setMessages(d.messages || []);
+  };
+
+  const selectOrder = async (order: AdminOrder) => {
+    setSelectedOrder(order);
+    const mRes = await fetch(`/api/admin?orderId=${order.id}`, { cache: "no-store" });
+    if (mRes.ok) {
+      const md = await mRes.json();
+      setMessages(md.messages || []);
+    }
   };
 
   useEffect(() => {
@@ -73,7 +90,7 @@ export default function AdminPanelPage() {
     const d = await res.json();
     setToast(res.ok ? msg : d.error || "Error");
     setTimeout(() => setToast(null), 2500);
-    await loadData();
+    await loadData(selectedOrder?.id);
     return d;
   };
 
@@ -134,7 +151,7 @@ export default function AdminPanelPage() {
               <button
                 key={o.id}
                 type="button"
-                onClick={() => setSelectedOrder(o)}
+                onClick={() => selectOrder(o)}
                 className={`w-full flex items-center justify-between rounded-2xl p-3.5 text-start border transition-all ${
                   selectedOrder?.id === o.id
                     ? "bg-[#1d1d1f] dark:bg-white text-white dark:text-[#09090b] border-transparent"
@@ -198,9 +215,6 @@ export default function AdminPanelPage() {
                                 {
                                   action: "generate_key",
                                   orderId: selectedOrder.id,
-                                  targetUserId: selectedOrder.user_id,
-                                  duration: 30,
-                                  unit: "days",
                                 },
                                 "Key generated & sent to user Inbox!"
                               )

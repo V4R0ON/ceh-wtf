@@ -2,7 +2,7 @@ import type { NextConfig } from "next";
 
 const cspReportOnly = [
   "default-src 'self'",
-  "script-src 'self' 'unsafe-inline' 'unsafe-eval' https://challenges.cloudflare.com",
+  "script-src 'self' 'unsafe-inline' https://challenges.cloudflare.com",
   "style-src 'self' 'unsafe-inline'",
   "img-src 'self' data: blob: https://cdn.discordapp.com https://lh3.googleusercontent.com https://*.googleusercontent.com",
   "font-src 'self' data:",

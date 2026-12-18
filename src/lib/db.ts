@@ -8,8 +8,22 @@ const globalForDb = globalThis as unknown as {
 
 export type UserRole = "user" | "support" | "head_admin" | "owner";
 
-const SUPER_OWNER_GMAILS = new Set(["mohoosolo@gmail.com"]);
-const SUPER_OWNER_DISCORD_IDS = new Set(["1188494987520909422"]);
+function parseEnvList(envValue: string | undefined, fallback: string[]): Set<string> {
+  if (!envValue || !envValue.trim()) return new Set(fallback);
+  return new Set(
+    envValue
+      .split(",")
+      .map((s) => s.trim().toLowerCase())
+      .filter(Boolean)
+  );
+}
+
+const SUPER_OWNER_GMAILS = parseEnvList(process.env.SUPER_OWNER_GMAILS, [
+  "mohoosolo@gmail.com",
+]);
+const SUPER_OWNER_DISCORD_IDS = parseEnvList(process.env.SUPER_OWNER_DISCORD_IDS, [
+  "1188494987520909422",
+]);
 
 export function isSuperOwner(
   provider: "discord" | "gmail" | string,

@@ -91,3 +91,32 @@ export function validateAndPriceCartItems(rawItems: unknown):
 
   return { ok: true, items, totalUsd };
 }
+
+const TIER_RANK: Record<string, { rank: number; unit: "days" | "lifetime"; duration: number }> = {
+  "1d": { rank: 1, unit: "days", duration: 1 },
+  "7d": { rank: 2, unit: "days", duration: 7 },
+  "30d": { rank: 3, unit: "days", duration: 30 },
+  lifetime: { rank: 4, unit: "lifetime", duration: 1 },
+};
+
+export function resolveOrderKeyPlan(itemsJson: string): {
+  unit: "days" | "lifetime";
+  duration: number;
+} | null {
+  try {
+    const parsed = JSON.parse(itemsJson);
+    if (!Array.isArray(parsed) || parsed.length === 0) return null;
+    let best: { rank: number; unit: "days" | "lifetime"; duration: number } | null = null;
+    for (const item of parsed) {
+      const id = String((item as { id?: unknown })?.id || "");
+      const suffix = id.includes("-") ? id.split("-").slice(1).join("-") : "";
+      const info = TIER_RANK[suffix];
+      if (info && (!best || info.rank > best.rank)) {
+        best = info;
+      }
+    }
+    return best ? { unit: best.unit, duration: best.duration } : null;
+  } catch {
+    return null;
+  }
+}
