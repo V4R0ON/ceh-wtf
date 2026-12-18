@@ -77,6 +77,9 @@ export function CartDrawer() {
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) {
+        setTurnstileToken("");
+        const ts = (window as unknown as { turnstile?: { reset: () => void } }).turnstile;
+        ts?.reset?.();
         setError(
           res.status === 401
             ? lang === "ar"

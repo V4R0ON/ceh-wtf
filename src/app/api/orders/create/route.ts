@@ -42,8 +42,11 @@ export async function POST(req: NextRequest) {
       );
       const verifyData = await verifyRes.json();
       if (!verifyData?.success) {
+        const codes = Array.isArray(verifyData?.["error-codes"])
+          ? verifyData["error-codes"].join(", ")
+          : "unknown";
         return NextResponse.json(
-          { error: "Bot verification failed. Please try again." },
+          { error: `Bot verification failed (${codes}). Please try again.` },
           { status: 403 }
         );
       }
