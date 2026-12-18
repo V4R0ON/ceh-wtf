@@ -2,6 +2,7 @@ import mysql from "mysql2/promise";
 
 const globalForDb = globalThis as unknown as {
   mysqlPool?: mysql.Pool;
+  tablesEnsured?: boolean;
 };
 
 export type UserRole = "user" | "support" | "head_admin" | "owner";
@@ -33,6 +34,7 @@ export function getDbPool(): mysql.Pool {
 }
 
 export async function ensureAuthTables() {
+  if (globalForDb.tablesEnsured) return;
   const pool = getDbPool();
   await pool.execute(`
     CREATE TABLE IF NOT EXISTS users (
@@ -111,4 +113,5 @@ export async function ensureAuthTables() {
       CONSTRAINT fk_notif_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
   `);
+  globalForDb.tablesEnsured = true;
 }

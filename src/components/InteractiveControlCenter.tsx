@@ -327,15 +327,15 @@ export function InteractiveControlCenter() {
       id="preview"
       className="relative overflow-hidden bg-[#09090b] text-white py-20 sm:py-28"
     >
-      {/* Single lightweight video backdrop for the Pro section */}
-      <VideoBackdrop variant="pro-dark" />
+      {/* Lightweight angel statue backdrop (no heavy video decoding) */}
       <div className="pointer-events-none absolute inset-0">
         <img
           src="/images/bg-angel.jpg"
           alt=""
           loading="lazy"
-          className="h-full w-full object-cover object-top opacity-30 grayscale mix-blend-screen"
+          className="h-full w-full object-cover object-top opacity-35 grayscale"
         />
+        <div className="absolute inset-0 bg-gradient-to-b from-[#09090b]/85 via-[#09090b]/45 to-[#09090b]/90" />
       </div>
 
       <div className="relative z-10 mx-auto max-w-6xl px-4 sm:px-6">

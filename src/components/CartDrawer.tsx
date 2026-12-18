@@ -75,14 +75,14 @@ export function CartDrawer() {
           turnstileToken,
         }),
       });
-      const data = await res.json();
+      const data = await res.json().catch(() => ({}));
       if (!res.ok) {
         setError(
           res.status === 401
             ? lang === "ar"
               ? "يرجى تسجيل الدخول أولاً لإتمام الشراء"
               : "Please sign in first to checkout"
-            : data.error || "Checkout failed"
+            : data.error || `Error (${res.status})`
         );
       } else {
         setIsOpen(false);
@@ -103,7 +103,7 @@ export function CartDrawer() {
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
           onClick={() => setIsOpen(false)}
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-md"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/65 p-4"
         >
           <motion.div
             initial={{ opacity: 0, scale: 0.96, y: 12 }}

@@ -87,7 +87,7 @@ export function PixelHandsOverlay() {
 
   return (
     <div
-      className="pointer-events-none fixed inset-0 z-40 hidden xl:block overflow-hidden mix-blend-difference"
+      className="pointer-events-none fixed inset-0 z-40 hidden xl:block overflow-hidden"
       aria-hidden="true"
     >
       <motion.div
