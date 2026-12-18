@@ -58,8 +58,8 @@ export function CartDrawer() {
     if (!turnstileToken) {
       setError(
         lang === "ar"
-          ? "يرجى إتمام التحقق الأمني (Turnstile) أولاً"
-          : "Please complete the Turnstile security check first"
+          ? "يرجى إتمام التحقق أولاً"
+          : "Please complete the verification first"
       );
       return;
     }

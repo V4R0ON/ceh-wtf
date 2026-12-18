@@ -102,7 +102,7 @@ export async function POST(req: NextRequest) {
         : "hostname-mismatch";
       logSecurityEvent("turnstile_failed", { userId: user.id, ip, codes });
       return NextResponse.json(
-        { error: `Bot verification failed (${codes}). Please try again.` },
+        { error: "Verification failed. Please try again." },
         { status: 403, headers: NO_STORE_HEADERS }
       );
     }

@@ -70,7 +70,7 @@ export function AuthModal({ isOpen, onClose }: AuthModalProps) {
                   </h3>
                   <p className="text-[11px] text-[#6e6e73] dark:text-[#a1a1aa] flex items-center gap-1">
                     <Lock className="h-3 w-3" />
-                    OAuth 2.0 + CSRF Protected
+                    {lang === "ar" ? "متابعة آمنة بحسابك" : "Continue with your account"}
                   </p>
                 </div>
               </div>
@@ -111,8 +111,8 @@ export function AuthModal({ isOpen, onClose }: AuthModalProps) {
               <ShieldCheck className="h-3.5 w-3.5" />
               <span>
                 {lang === "ar"
-                  ? "مصادقة رسمية مشفرة بالكامل"
-                  : "Official encrypted OAuth2 authentication"}
+                  ? "اختر Discord أو Google للمتابعة"
+                  : "Sign in using Discord or Google"}
               </span>
             </div>
           </motion.div>

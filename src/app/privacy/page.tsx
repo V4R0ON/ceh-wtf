@@ -12,13 +12,20 @@ export default function PrivacyPolicyPage() {
   const BackIcon = isRtl ? ArrowRight : ArrowLeft;
 
   const cookiesList = [
-    { name: "viagra_session", typeAr: "ضروري (مصادقة)", typeEn: "Necessary (Auth)", ttl: "7d" },
-    { name: "viagra_csrf", typeAr: "ضروري (حماية CSRF)", typeEn: "Necessary (CSRF)", ttl: "30m" },
-    { name: "viagra_oauth_state / viagra_oauth_pkce", typeAr: "ضروري (أمان OAuth2/PKCE)", typeEn: "Necessary (OAuth2/PKCE)", ttl: "10m" },
-    { name: "viagra_lang", typeAr: "تفضيلات اللغة", typeEn: "Language preference", ttl: "365d" },
-    { name: "viagra_theme", typeAr: "تفضيلات المظهر", typeEn: "Theme preference", ttl: "365d" },
-    { name: "viagra_menu_c1 / c2 / grad", typeAr: "تفضيلات ألوان المعاينة", typeEn: "Preview UI theme colors", ttl: "365d" },
-    { name: "viagra_cookie_notice", typeAr: "حفظ إغلاق إشعار الكوكيز", typeEn: "Cookie notice acknowledgment", ttl: "365d" },
+    {
+      nameAr: "ملفات الجلسة الأساسية",
+      nameEn: "Essential session cookies",
+      typeAr: "ضرورية لتسجيل الدخول وتشغيل الحساب",
+      typeEn: "Required for sign-in and account functionality",
+      ttl: "Session / 7d",
+    },
+    {
+      nameAr: "ملفات التفضيلات",
+      nameEn: "Preference cookies",
+      typeAr: "حفظ اللغة والمظهر وتفضيلات العرض",
+      typeEn: "Remember language, theme, and display preferences",
+      ttl: "365d",
+    },
   ];
 
   return (
@@ -37,15 +44,15 @@ export default function PrivacyPolicyPage() {
           <div className="space-y-2 border-b border-black/[0.06] dark:border-white/[0.08] pb-6">
             <div className="inline-flex items-center gap-2 rounded-full bg-[#f5f5f7] dark:bg-white/[0.08] px-3 py-1 text-[11px] font-semibold text-[#6e6e73] dark:text-[#a1a1aa]">
               <ShieldCheck className="h-3.5 w-3.5" />
-              <span>GDPR &amp; PDPL</span>
+              <span>{lang === "ar" ? "الخصوصية" : "Privacy"}</span>
             </div>
             <h1 className="text-3xl font-semibold tracking-tight">
               {lang === "ar" ? "سياسة الخصوصية وملفات تعريف الارتباط" : "Privacy & Cookie Policy"}
             </h1>
             <p className="text-[13px] text-[#6e6e73] dark:text-[#a1a1aa]">
               {lang === "ar"
-                ? "تنطبق على موقع Viagra Cheat (ceh.wtf) بما يتوافق مع GDPR ومبادئ أنظمة حماية البيانات الشخصية."
-                : "Applies to Viagra Cheat (ceh.wtf) in alignment with GDPR and Personal Data Protection standards."}
+                ? "توضح هذه الصفحة كيفية تعامل Viagra Cheat مع بياناتك الشخصية وملفات تعريف الارتباط."
+                : "This page explains how Viagra Cheat handles your personal data and cookies."}
             </p>
           </div>
 
@@ -57,23 +64,23 @@ export default function PrivacyPolicyPage() {
             <ul className="list-disc ps-5 space-y-1.5 text-[14px] text-[#424245] dark:text-[#d4d4d8]">
               <li>
                 {lang === "ar"
-                  ? "بيانات الحساب عبر OAuth2 الرسمي (Discord أو Google): المعرّف الثابت، البريد الموثّق إن توفر، الاسم المعروض، والصورة الرمزية."
-                  : "Account data via official OAuth2 (Discord or Google): immutable provider ID, verified email when provided, display name, and avatar URL."}
+                  ? "معلومات الحساب الأساسية عند تسجيل الدخول عبر Discord أو Google (المعرّف، البريد إن توفر، الاسم المعروض، والصورة الرمزية)."
+                  : "Basic account information when signing in via Discord or Google (account ID, email when available, display name, and avatar)."}
               </li>
               <li>
                 {lang === "ar"
-                  ? "بيانات الجلسة والأمان: عنوان IP، نوع المتصفح (User-Agent)، وبصمة تقنية مشفرة (SHA-256) لحماية الحساب، وتُحفظ تجزئة رمز الجلسة فقط."
-                  : "Session & security metadata: IP address, User-Agent, SHA-256 device fingerprint, and hashed session tokens only."}
+                  ? "بيانات تقنية أساسية لإدارة الجلسة واستقرار الخدمة."
+                  : "Basic technical metadata required to maintain your session and service reliability."}
               </li>
               <li>
                 {lang === "ar"
-                  ? "بيانات الطلبات وإثباتات الدفع: تفاصيل الباقات والمبلغ وطريقة الدفع وحالة الطلب. لا نحتفظ بصور إيصالات التحويل بشكل دائم؛ يُحفظ فقط SHA-256 لمنع التكرار."
-                  : "Order & payment records: plan items, total USD, payment method, and status. Transfer screenshot images are not stored permanently — only a SHA-256 hash is kept to prevent reuse."}
+                  ? "بيانات الطلبات وطريقة الدفع وحالتها. لا نحتفظ بصور إيصالات التحويل بشكل دائم بعد المراجعة المبدئية."
+                  : "Order records, payment method, and status. Transfer receipt images are not retained permanently."}
               </li>
               <li>
                 {lang === "ar"
-                  ? "محادثات الدعم والإشعارات المرتبطة بالطلبات."
-                  : "Order support chat messages and account inbox notifications."}
+                  ? "رسائل الدعم الفني والإشعارات الخاصة بطلباتك."
+                  : "Support messages and notifications related to your orders."}
               </li>
             </ul>
           </section>
@@ -85,8 +92,8 @@ export default function PrivacyPolicyPage() {
             </h2>
             <p className="text-[14px] leading-relaxed text-[#424245] dark:text-[#d4d4d8]">
               {lang === "ar"
-                ? "نستخدم البيانات لتقديم الخدمة وتوثيق الدخول ومعالجة الطلبات ومنع الاحتيال والروبوتات (عبر Cloudflare Turnstile) ولا نبيع بياناتك لأي طرف ثالث. يحق لك وفق GDPR ونظام حماية البيانات الشخصية طلب الوصول لبياناتك أو تصحيحها أو حذفها أو نقلها أو الاعتراض على المعالجة. يمكنك تصدير بياناتك أو حذف حسابك ذاتياً وإنهاء كل الجلسات من صفحة صندوق الوارد (/notifications)."
-                : "We process data strictly to operate authentication, fulfill orders, prevent fraud and bots (via Cloudflare Turnstile), and deliver support. We never sell personal data. Under GDPR and PDPL, you can export your data, revoke all sessions, or permanently delete your account directly from your Inbox (/notifications)."}
+                ? "نستخدم بياناتك فقط لتشغيل حسابك ومعالجة طلباتك وتقديم الدعم الفني، ولا نبيعها لأي طرف ثالث. يمكنك تصدير بياناتك أو إنهاء جميع الجلسات أو حذف حسابك نهائياً من صفحة صندوق الوارد."
+                : "We use your data solely to operate your account, process orders, and provide support. We never sell personal data. You can export your data, sign out of all devices, or permanently delete your account from your Inbox."}
             </p>
           </section>
 
@@ -99,15 +106,15 @@ export default function PrivacyPolicyPage() {
               <table className="w-full text-start text-[13px]">
                 <thead className="bg-[#f5f5f7] dark:bg-white/[0.05] text-[#6e6e73] dark:text-[#a1a1aa]">
                   <tr>
-                    <th className="px-4 py-2.5 text-start">{lang === "ar" ? "الاسم" : "Name"}</th>
+                    <th className="px-4 py-2.5 text-start">{lang === "ar" ? "النوع" : "Category"}</th>
                     <th className="px-4 py-2.5 text-start">{lang === "ar" ? "الغرض" : "Purpose"}</th>
                     <th className="px-4 py-2.5 text-start">{lang === "ar" ? "المدة" : "TTL"}</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-black/[0.05] dark:divide-white/[0.06]">
                   {cookiesList.map((c) => (
-                    <tr key={c.name}>
-                      <td className="px-4 py-2.5 font-mono text-[12px]">{c.name}</td>
+                    <tr key={c.nameEn}>
+                      <td className="px-4 py-2.5 font-medium">{lang === "ar" ? c.nameAr : c.nameEn}</td>
                       <td className="px-4 py-2.5">{lang === "ar" ? c.typeAr : c.typeEn}</td>
                       <td className="px-4 py-2.5 tabular-nums">{c.ttl}</td>
                     </tr>
@@ -119,10 +126,12 @@ export default function PrivacyPolicyPage() {
 
           <section className="space-y-1.5 text-[13px] text-[#6e6e73] dark:text-[#a1a1aa] border-t border-black/[0.06] dark:border-white/[0.08] pt-5">
             <p className="font-semibold text-[#1d1d1f] dark:text-white">
-              {lang === "ar" ? "4. مزودو الخدمة والأطراف الثالثة" : "4. Third-Party Processors"}
+              {lang === "ar" ? "4. مزودو الخدمة" : "4. Service Providers"}
             </p>
             <p>
-              Discord OAuth2 • Google OAuth2 • Cloudflare (CDN / WAF / Turnstile) • Vercel Hosting • MySQL Database Host • open.er-api.com (Exchange Rates) • License Delivery API.
+              {lang === "ar"
+                ? "نستعين بمزودي خدمة موثوقين لتشغيل تسجيل الدخول والاستضافة وتحديث أسعار الصرف وتسليم الطلبات، بالقدر اللازم لتقديم الخدمة فقط."
+                : "We rely on trusted third-party service providers for sign-in, hosting, currency conversion, and order fulfillment, strictly as needed to deliver the service."}
             </p>
           </section>
         </div>

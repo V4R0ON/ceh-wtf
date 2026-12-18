@@ -274,7 +274,7 @@ export async function POST(
 
     if (!isPng && !isJpeg && !isWebp) {
       return NextResponse.json(
-        { error: "Corrupted or unsupported image header." },
+        { error: "Unsupported or invalid image file." },
         { status: 400, headers: NO_STORE_HEADERS }
       );
     }
@@ -288,7 +288,7 @@ export async function POST(
     if (detectedMarker) {
       logSecurityEvent("proof_metadata_flagged", { orderId: order.id, userId: user.id, ip });
       return NextResponse.json(
-        { error: `Screenshot rejected: editing/AI metadata detected (${detectedMarker}).` },
+        { error: "Screenshot could not be verified. Please upload an original unedited screenshot." },
         { status: 400, headers: NO_STORE_HEADERS }
       );
     }
