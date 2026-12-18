@@ -14,7 +14,7 @@ import {
   ShieldCheck,
 } from "lucide-react";
 import { useLanguage } from "@/context/LanguageContext";
-import { DISCORD_URL, PRICING_TIERS, SPOOFER_PRICING_TIERS } from "@/data/cheatData";
+import { DISCORD_URL, PRICING_TIERS, SPOOFER_PRICING_TIERS, SPOOFER_PERM_PRICING_TIERS } from "@/data/cheatData";
 import { PixelTitle } from "@/components/PixelTitle";
 import {
   COUNTRIES,
@@ -34,7 +34,7 @@ export function CurrencyPricingSection({
 }: CurrencyPricingSectionProps) {
   const { lang } = useLanguage();
   const [selectedCode, setSelectedCode] = useState<string>("EG");
-  const [productTab, setProductTab] = useState<"cheat" | "spoofer">("cheat");
+  const [productTab, setProductTab] = useState<"cheat" | "spoofer_temp" | "spoofer_perm">("cheat");
   const [rates, setRates] = useState<Record<string, number>>(FALLBACK_RATES);
   const [updatedAt, setUpdatedAt] = useState<string>("Loading...");
   const [isLive, setIsLive] = useState<boolean>(false);
@@ -95,13 +95,13 @@ export function CurrencyPricingSection({
         </div>
       </div>
 
-      {/* Product Switcher: Viagra Cheat vs Viagra Spoofer */}
+      {/* Product Switcher: Viagra Cheat vs Spoofer Temp vs Spoofer Perm */}
       <div className="mt-8 flex flex-wrap items-center justify-between gap-3">
-        <div className="inline-flex items-center rounded-full bg-[#f5f5f7] dark:bg-white/[0.08] p-1 border border-black/[0.06] dark:border-white/[0.1]">
+        <div className="inline-flex flex-wrap items-center rounded-full bg-[#f5f5f7] dark:bg-white/[0.08] p-1 border border-black/[0.06] dark:border-white/[0.1]">
           <button
             type="button"
             onClick={() => setProductTab("cheat")}
-            className={`rounded-full px-5 py-2 text-[13px] font-semibold transition-all ${
+            className={`rounded-full px-4 py-2 text-[13px] font-semibold transition-all ${
               productTab === "cheat"
                 ? "bg-[#1d1d1f] dark:bg-white text-white dark:text-[#09090b] shadow-xs"
                 : "text-[#6e6e73] dark:text-[#a1a1aa] hover:text-[#1d1d1f] dark:hover:text-white"
@@ -111,14 +111,25 @@ export function CurrencyPricingSection({
           </button>
           <button
             type="button"
-            onClick={() => setProductTab("spoofer")}
-            className={`rounded-full px-5 py-2 text-[13px] font-semibold transition-all ${
-              productTab === "spoofer"
+            onClick={() => setProductTab("spoofer_temp")}
+            className={`rounded-full px-4 py-2 text-[13px] font-semibold transition-all ${
+              productTab === "spoofer_temp"
                 ? "bg-[#1d1d1f] dark:bg-white text-white dark:text-[#09090b] shadow-xs"
                 : "text-[#6e6e73] dark:text-[#a1a1aa] hover:text-[#1d1d1f] dark:hover:text-white"
             }`}
           >
-            Viagra Spoofer — HWID
+            Viagra Spoofer Temp
+          </button>
+          <button
+            type="button"
+            onClick={() => setProductTab("spoofer_perm")}
+            className={`rounded-full px-4 py-2 text-[13px] font-semibold transition-all ${
+              productTab === "spoofer_perm"
+                ? "bg-[#1d1d1f] dark:bg-white text-white dark:text-[#09090b] shadow-xs"
+                : "text-[#6e6e73] dark:text-[#a1a1aa] hover:text-[#1d1d1f] dark:hover:text-white"
+            }`}
+          >
+            Viagra Spoofer Perm
           </button>
         </div>
         <span className="text-[12px] text-[#86868b] dark:text-[#a1a1aa]">
@@ -173,7 +184,12 @@ export function CurrencyPricingSection({
 
       {/* Pricing Cards Grid */}
       <div className="mt-6 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        {(productTab === "cheat" ? PRICING_TIERS : SPOOFER_PRICING_TIERS).map((tier) => {
+        {(productTab === "cheat"
+          ? PRICING_TIERS
+          : productTab === "spoofer_temp"
+          ? SPOOFER_PRICING_TIERS
+          : SPOOFER_PERM_PRICING_TIERS
+        ).map((tier) => {
           const converted = formatConvertedPrice(
             tier.usd,
             selectedCountry.currency,
