@@ -20,7 +20,7 @@ import {
   ShieldCheck,
   Gift,
   KeyRound,
-  ShoppingBag,
+  User,
 } from "lucide-react";
 import { useLanguage } from "@/context/LanguageContext";
 import { useTheme } from "@/context/ThemeContext";
@@ -215,19 +215,17 @@ export function Navbar() {
               </button>
             </div>
 
-            {/* Cart Button */}
+            {/* Login Button */}
             <button
               type="button"
-              onClick={() => setCartOpen(true)}
-              aria-label="Open Cart"
-              className="relative inline-flex h-8 w-8 items-center justify-center rounded-full bg-[#1d1d1f] dark:bg-white text-white dark:text-[#09090b] transition-transform active:scale-95"
+              onClick={() => setAuthOpen(true)}
+              aria-label="Sign In"
+              className="inline-flex items-center gap-1.5 rounded-full bg-[#1d1d1f] dark:bg-white px-3.5 py-1.5 text-[12px] font-semibold text-white dark:text-[#09090b] transition-transform active:scale-95"
             >
-              <ShoppingBag className="h-3.5 w-3.5" />
-              {totalCount > 0 && (
-                <span className="absolute -top-1 -end-1 flex h-4 w-4 items-center justify-center rounded-full bg-emerald-500 text-[10px] font-bold text-white">
-                  {totalCount}
-                </span>
-              )}
+              <User className="h-3.5 w-3.5" />
+              <span className="hidden sm:inline">
+                {lang === "ar" ? "تسجيل الدخول" : "Sign In"}
+              </span>
             </button>
 
             <button
