@@ -20,9 +20,12 @@ import {
   ShieldCheck,
   Gift,
   KeyRound,
+  ShoppingBag,
 } from "lucide-react";
 import { useLanguage } from "@/context/LanguageContext";
 import { useTheme } from "@/context/ThemeContext";
+import { useCart } from "@/context/CartContext";
+import { AuthModal } from "@/components/AuthModal";
 import { DISCORD_URL } from "@/data/cheatData";
 
 function DiscordGlyph({ className = "h-3 w-3" }: { className?: string }) {
@@ -45,7 +48,9 @@ function ViagraHexGlyph({ className = "h-3 w-3" }: { className?: string }) {
 export function Navbar() {
   const { lang, setLang } = useLanguage();
   const { theme, toggleTheme } = useTheme();
+  const { totalCount, setIsOpen: setCartOpen } = useCart();
   const [mobileOpen, setMobileOpen] = useState(false);
+  const [authOpen, setAuthOpen] = useState(false);
 
   const navLinks = [
     { href: "/#products", labelAr: "الشيتات", labelEn: "Suite", icon: <Layers className="h-3.5 w-3.5" /> },
@@ -119,10 +124,12 @@ export function Navbar() {
       {/* MAIN FROSTED GLASS NAVBAR */}
       <header className="w-full ios-glass border-b border-black/[0.06] dark:border-white/[0.08]">
         <div className="mx-auto flex h-14 max-w-6xl items-center justify-between px-4 sm:px-6">
-          {/* Brand */}
-          <Link
-            href="/"
-            className="flex items-center gap-2.5 transition-transform duration-150 active:scale-[0.97]"
+          {/* Brand / Logo -> Opens Secure Login Modal */}
+          <button
+            type="button"
+            onClick={() => setAuthOpen(true)}
+            className="flex items-center gap-2.5 transition-transform duration-150 active:scale-[0.97] cursor-pointer"
+            title={lang === "ar" ? "تسجيل الدخول" : "Sign In"}
           >
             <div className="h-8 w-8 overflow-hidden rounded-[9px] border border-black/10 dark:border-white/15 bg-black shadow-xs">
               <img
@@ -134,7 +141,7 @@ export function Navbar() {
             <span className="text-[15px] font-semibold tracking-tight text-[#1d1d1f] dark:text-white">
               Viagra Cheat
             </span>
-          </Link>
+          </button>
 
           {/* Desktop Nav */}
           <nav className="hidden lg:flex items-center gap-0.5">
@@ -208,15 +215,20 @@ export function Navbar() {
               </button>
             </div>
 
-            <a
-              href={DISCORD_URL}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="hidden sm:inline-flex items-center gap-1 rounded-full bg-[#1d1d1f] dark:bg-white px-4 py-1.5 text-[12px] font-semibold text-white dark:text-[#09090b] transition-[transform,background-color] duration-150 hover:bg-black dark:hover:bg-[#e5e5ea] active:scale-[0.97]"
+            {/* Cart Button */}
+            <button
+              type="button"
+              onClick={() => setCartOpen(true)}
+              aria-label="Open Cart"
+              className="relative inline-flex h-8 w-8 items-center justify-center rounded-full bg-[#1d1d1f] dark:bg-white text-white dark:text-[#09090b] transition-transform active:scale-95"
             >
-              <span>Discord</span>
-              <ArrowUpRight className="h-3.5 w-3.5 opacity-75" />
-            </a>
+              <ShoppingBag className="h-3.5 w-3.5" />
+              {totalCount > 0 && (
+                <span className="absolute -top-1 -end-1 flex h-4 w-4 items-center justify-center rounded-full bg-emerald-500 text-[10px] font-bold text-white">
+                  {totalCount}
+                </span>
+              )}
+            </button>
 
             <button
               type="button"
@@ -268,6 +280,7 @@ export function Navbar() {
           )}
         </AnimatePresence>
       </header>
+      <AuthModal isOpen={authOpen} onClose={() => setAuthOpen(false)} />
     </div>
   );
 }

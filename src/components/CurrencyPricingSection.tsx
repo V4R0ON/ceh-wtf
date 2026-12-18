@@ -14,6 +14,7 @@ import {
   ShieldCheck,
 } from "lucide-react";
 import { useLanguage } from "@/context/LanguageContext";
+import { useCart } from "@/context/CartContext";
 import { DISCORD_URL, PRICING_TIERS, SPOOFER_PRICING_TIERS, SPOOFER_PERM_PRICING_TIERS } from "@/data/cheatData";
 import { PixelTitle } from "@/components/PixelTitle";
 import {
@@ -33,6 +34,7 @@ export function CurrencyPricingSection({
   compact = true,
 }: CurrencyPricingSectionProps) {
   const { lang } = useLanguage();
+  const { addItem } = useCart();
   const [selectedCode, setSelectedCode] = useState<string>("EG");
   const [productTab, setProductTab] = useState<"cheat" | "spoofer_temp" | "spoofer_perm">("cheat");
   const [rates, setRates] = useState<Record<string, number>>(FALLBACK_RATES);
@@ -303,10 +305,22 @@ export function CurrencyPricingSection({
                 </ul>
               </div>
 
-              <a
-                href={DISCORD_URL}
-                target="_blank"
-                rel="noopener noreferrer"
+              <button
+                type="button"
+                onClick={() =>
+                  addItem({
+                    id: `${productTab}-${tier.id}`,
+                    productName:
+                      productTab === "cheat"
+                        ? "Viagra Cheat — Robrun"
+                        : productTab === "spoofer_temp"
+                        ? "Viagra Spoofer Temp"
+                        : "Viagra Spoofer Perm",
+                    tierLabelEn: tier.labelEn,
+                    tierLabelAr: tier.labelAr,
+                    usd: tier.usd,
+                  })
+                }
                 className={`mt-6 inline-flex w-full items-center justify-center gap-1.5 rounded-full py-2.5 text-[13px] font-semibold transition-[transform,background-color] duration-150 active:scale-[0.97] ${
                   isFeatured
                     ? "bg-white dark:bg-[#09090b] text-[#1d1d1f] dark:text-white hover:bg-[#f5f5f7] dark:hover:bg-[#1c1c1e]"
@@ -314,9 +328,8 @@ export function CurrencyPricingSection({
                 }`}
               >
                 <Check className="h-3.5 w-3.5" />
-                <span>{lang === "ar" ? "شراء عبر تذكرة" : "Buy via Ticket"}</span>
-                <ArrowUpRight className="h-3.5 w-3.5" />
-              </a>
+                <span>{lang === "ar" ? "أضف للسلة" : "Add to Cart"}</span>
+              </button>
             </div>
           );
         })}
