@@ -30,6 +30,15 @@
     overflow-x: hidden;
     transition: background-color 220ms ease, color 220ms ease;
   }
+
+  button,
+  a,
+  nav,
+  [role="button"],
+  [role="switch"] {
+    user-select: none;
+    -webkit-user-select: none;
+  }
 }
 
 /* iOS Frosted Silver Glass */
