@@ -32,7 +32,7 @@ export async function GET(
     `SELECT * FROM orders WHERE order_token = ? LIMIT 1`,
     [token]
   );
-  const order = (rows as Record<string, unknown>[])[0];
+  const order = (rows as { id: number; user_id: number; status: string }[])[0];
   if (!order) {
     return NextResponse.json({ error: "Order not found" }, { status: 404 });
   }
@@ -66,7 +66,7 @@ export async function POST(
     `SELECT * FROM orders WHERE order_token = ? LIMIT 1`,
     [token]
   );
-  const order = (rows as Record<string, unknown>[])[0];
+  const order = (rows as { id: number; user_id: number; status: string }[])[0];
   if (!order) {
     return NextResponse.json({ error: "Order not found" }, { status: 404 });
   }
