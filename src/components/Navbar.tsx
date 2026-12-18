@@ -60,8 +60,8 @@ export function Navbar() {
     { icon: <Zap className="h-3 w-3" />, text: "AVAILABLE NOW" },
     { icon: <ShieldCheck className="h-3 w-3" />, text: "UNDETECTED" },
     { icon: <DiscordGlyph className="h-3 w-3" />, text: "DISCORD.GG/C-H" },
-    { icon: <Gift className="h-3 w-3" />, text: "2 BOOSTS = 24H FREE + 25% OFF" },
-    { icon: <KeyRound className="h-3 w-3" />, text: "50 EGP / $1.00" },
+    { icon: <Gift className="h-3 w-3" />, text: "2 BOOSTS = 4H FREE + 10% OFF" },
+    { icon: <KeyRound className="h-3 w-3" />, text: "CHEAT & SPOOFER FROM $5.00" },
   ];
 
   const secondStripItems = [

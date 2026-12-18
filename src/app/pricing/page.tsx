@@ -256,14 +256,7 @@ export default function GlobalPricingPage() {
                             key={tier.id}
                             className="px-4 py-4 whitespace-nowrap tabular-nums text-[#1d1d1f] dark:text-white font-semibold"
                           >
-                            {isEgypt ? (
-                              <span>
-                                {tier.egpFixed.toLocaleString("en-US")}{" "}
-                                <span className="text-[11px] font-normal text-[#6e6e73] dark:text-[#a1a1aa]">
-                                  {lang === "ar" ? "ج.م" : "EGP"}
-                                </span>
-                              </span>
-                            ) : country.currency === "USD" ? (
+                            {country.currency === "USD" ? (
                               <span>${tier.usd.toFixed(2)}</span>
                             ) : (
                               <span>

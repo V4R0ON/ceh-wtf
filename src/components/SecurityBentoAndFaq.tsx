@@ -22,10 +22,10 @@ const FAQS = [
     aEn: "Pick your preferred tier in the Pricing section and click 'Buy via Ticket' to join our official Discord (discord.gg/c-h) and open a purchase ticket.",
   },
   {
-    qAr: "كيف أحصل على مفتاح ٢٤ ساعة مجاناً وخصم ٢٥٪؟",
-    qEn: "How do I claim the free 24-hour key and 25% discount?",
-    aAr: "اعمل 2 Server Boost لسيرفر الديسكورد الرسمي، ثم افتح تذكرة وأرسل إثبات الـ Boost لتحصل فوراً على مفتاح يوم كامل مجاناً وخصم 25% على أي اشتراك.",
-    aEn: "Drop 2 Server Boosts on our Discord server, then submit proof in a support ticket to receive 1 FREE 24-hour key plus 25% OFF any subscription.",
+    qAr: "كيف أحصل على مفتاح ٤ ساعات مجاناً وخصم ١٠٪؟",
+    qEn: "How do I claim the free 4-hour key and 10% discount?",
+    aAr: "اعمل 2 Server Boost لسيرفر الديسكورد الرسمي، ثم افتح تذكرة وأرسل إثبات الـ Boost لتحصل فوراً على مفتاح 4 ساعات مجاناً وخصم 10% على أي اشتراك.",
+    aEn: "Drop 2 Server Boosts on our Discord server, then submit proof in a support ticket to receive 1 FREE 4-hour key plus 10% OFF any subscription.",
   },
   {
     qAr: "هل السعر يتحدث يومياً لباقي الدول؟",

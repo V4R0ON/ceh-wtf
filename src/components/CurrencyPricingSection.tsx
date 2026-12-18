@@ -14,7 +14,7 @@ import {
   ShieldCheck,
 } from "lucide-react";
 import { useLanguage } from "@/context/LanguageContext";
-import { DISCORD_URL, PRICING_TIERS } from "@/data/cheatData";
+import { DISCORD_URL, PRICING_TIERS, SPOOFER_PRICING_TIERS } from "@/data/cheatData";
 import { PixelTitle } from "@/components/PixelTitle";
 import {
   COUNTRIES,
@@ -34,6 +34,7 @@ export function CurrencyPricingSection({
 }: CurrencyPricingSectionProps) {
   const { lang } = useLanguage();
   const [selectedCode, setSelectedCode] = useState<string>("EG");
+  const [productTab, setProductTab] = useState<"cheat" | "spoofer">("cheat");
   const [rates, setRates] = useState<Record<string, number>>(FALLBACK_RATES);
   const [updatedAt, setUpdatedAt] = useState<string>("Loading...");
   const [isLive, setIsLive] = useState<boolean>(false);
@@ -94,8 +95,41 @@ export function CurrencyPricingSection({
         </div>
       </div>
 
+      {/* Product Switcher: Viagra Cheat vs Viagra Spoofer */}
+      <div className="mt-8 flex flex-wrap items-center justify-between gap-3">
+        <div className="inline-flex items-center rounded-full bg-[#f5f5f7] dark:bg-white/[0.08] p-1 border border-black/[0.06] dark:border-white/[0.1]">
+          <button
+            type="button"
+            onClick={() => setProductTab("cheat")}
+            className={`rounded-full px-5 py-2 text-[13px] font-semibold transition-all ${
+              productTab === "cheat"
+                ? "bg-[#1d1d1f] dark:bg-white text-white dark:text-[#09090b] shadow-xs"
+                : "text-[#6e6e73] dark:text-[#a1a1aa] hover:text-[#1d1d1f] dark:hover:text-white"
+            }`}
+          >
+            Viagra Cheat — Robrun
+          </button>
+          <button
+            type="button"
+            onClick={() => setProductTab("spoofer")}
+            className={`rounded-full px-5 py-2 text-[13px] font-semibold transition-all ${
+              productTab === "spoofer"
+                ? "bg-[#1d1d1f] dark:bg-white text-white dark:text-[#09090b] shadow-xs"
+                : "text-[#6e6e73] dark:text-[#a1a1aa] hover:text-[#1d1d1f] dark:hover:text-white"
+            }`}
+          >
+            Viagra Spoofer — HWID
+          </button>
+        </div>
+        <span className="text-[12px] text-[#86868b] dark:text-[#a1a1aa]">
+          {lang === "ar"
+            ? "جميع الأسعار بالدولار • افتح تذكرة شراء للطلب"
+            : "all prices in USD · open a purchase ticket to order"}
+        </span>
+      </div>
+
       {/* Frosted Silver Country Selector */}
-      <div className="mt-8 silver-card rounded-[24px] p-2.5">
+      <div className="mt-4 silver-card rounded-[24px] p-2.5">
         <div className="flex flex-col gap-2.5 lg:flex-row lg:items-center lg:justify-between">
           <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-1 lg:pb-0">
             {QUICK_COUNTRY_CODES.map((code) => {
@@ -138,9 +172,8 @@ export function CurrencyPricingSection({
       </div>
 
       {/* Pricing Cards Grid */}
-      <div className="mt-6 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-5">
-        {PRICING_TIERS.map((tier) => {
-          const isEgypt = selectedCountry.code === "EG";
+      <div className="mt-6 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        {(productTab === "cheat" ? PRICING_TIERS : SPOOFER_PRICING_TIERS).map((tier) => {
           const converted = formatConvertedPrice(
             tier.usd,
             selectedCountry.currency,
@@ -179,64 +212,33 @@ export function CurrencyPricingSection({
 
                 {/* Main Price */}
                 <div className="mt-5">
-                  {isEgypt ? (
-                    <>
-                      <div className="flex items-baseline gap-1.5">
-                        <span className="text-3xl font-bold tracking-tight tabular-nums">
-                          {tier.egpFixed.toLocaleString("en-US")}
-                        </span>
-                        <span
-                          className={`text-[13px] font-semibold ${
-                            isFeatured
-                              ? "text-white/70 dark:text-black/60"
-                              : "text-[#6e6e73] dark:text-[#a1a1aa]"
-                          }`}
-                        >
-                          {lang === "ar" ? "جنيه" : "EGP"}
-                        </span>
-                      </div>
-                      <p
-                        className={`mt-1 text-[12px] tabular-nums ${
+                  <div className="flex items-baseline gap-1.5">
+                    <span className="text-3xl font-bold tracking-tight tabular-nums">
+                      {selectedCountry.currency === "USD"
+                        ? `$${tier.usd.toFixed(2)}`
+                        : converted}
+                    </span>
+                    {selectedCountry.currency !== "USD" && (
+                      <span
+                        className={`text-[13px] font-semibold ${
                           isFeatured
-                            ? "text-white/55 dark:text-black/55"
-                            : "text-[#86868b] dark:text-[#a1a1aa]"
+                            ? "text-white/70 dark:text-black/60"
+                            : "text-[#6e6e73] dark:text-[#a1a1aa]"
                         }`}
                       >
-                        ${tier.usd.toFixed(2)} USD •{" "}
-                        {lang === "ar" ? "سعر مصري خاص" : "Egypt Special"}
-                      </p>
-                    </>
-                  ) : (
-                    <>
-                      <div className="flex items-baseline gap-1.5">
-                        <span className="text-3xl font-bold tracking-tight tabular-nums">
-                          {selectedCountry.currency === "USD"
-                            ? `$${tier.usd.toFixed(2)}`
-                            : converted}
-                        </span>
-                        {selectedCountry.currency !== "USD" && (
-                          <span
-                            className={`text-[13px] font-semibold ${
-                              isFeatured
-                                ? "text-white/70 dark:text-black/60"
-                                : "text-[#6e6e73] dark:text-[#a1a1aa]"
-                            }`}
-                          >
-                            {selectedCountry.currency}
-                          </span>
-                        )}
-                      </div>
-                      <p
-                        className={`mt-1 text-[12px] tabular-nums ${
-                          isFeatured
-                            ? "text-white/55 dark:text-black/55"
-                            : "text-[#86868b] dark:text-[#a1a1aa]"
-                        }`}
-                      >
-                        ${tier.usd.toFixed(2)} USD
-                      </p>
-                    </>
-                  )}
+                        {selectedCountry.currency}
+                      </span>
+                    )}
+                  </div>
+                  <p
+                    className={`mt-1 text-[12px] tabular-nums ${
+                      isFeatured
+                        ? "text-white/55 dark:text-black/55"
+                        : "text-[#86868b] dark:text-[#a1a1aa]"
+                    }`}
+                  >
+                    ${tier.usd.toFixed(2)} USD
+                  </p>
                 </div>
 
                 <ul className="mt-5 space-y-2 border-t border-current/10 pt-4 text-[12px]">

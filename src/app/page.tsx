@@ -303,8 +303,8 @@ export default function HomePage() {
 
                     <h2 className="mt-5 text-3xl font-semibold tracking-tight sm:text-4xl">
                       {lang === "ar"
-                        ? "احصل على Viagra Cheat مجاناً وخصم ٢٥٪."
-                        : "Get Viagra Cheat FREE + 25% OFF."}
+                        ? "احصل على Viagra Cheat مجاناً وخصم ١٠٪."
+                        : "Get Viagra Cheat FREE + 10% OFF."}
                     </h2>
 
                     <p className="mt-3 text-[15px] text-white/75">
@@ -365,23 +365,23 @@ export default function HomePage() {
                   <div className="mt-6 space-y-4">
                     <div className="rounded-2xl bg-white/[0.08] p-5 border border-white/10">
                       <p className="text-2xl font-semibold tracking-tight text-white">
-                        {lang === "ar" ? "٢٤ ساعة مجاناً" : "24 Hours FREE"}
+                        {lang === "ar" ? "٤ ساعات مجاناً" : "4 Hours FREE"}
                       </p>
                       <p className="mt-1 text-[13px] text-white/70">
                         {lang === "ar"
-                          ? "مفتاح Viagra Cheat لمدة يوم كامل (24 ساعة) مجانًا."
-                          : "1 FREE Viagra Cheat Key (24 Hours)."}
+                          ? "مفتاح Viagra Cheat لمدة (4 ساعات) مجانًا."
+                          : "1 FREE Viagra Cheat Key (4 Hours)."}
                       </p>
                     </div>
 
                     <div className="rounded-2xl bg-white/[0.08] p-5 border border-white/10">
                       <p className="text-2xl font-semibold tracking-tight text-white">
-                        {lang === "ar" ? "خصم ٢٥٪ إضافي" : "25% OFF"}
+                        {lang === "ar" ? "خصم ١٠٪ إضافي" : "10% OFF"}
                       </p>
                       <p className="mt-1 text-[13px] text-white/70">
                         {lang === "ar"
-                          ? "خصم إضافي 25% على أي اشتراك تختاره."
-                          : "An additional 25% OFF any subscription."}
+                          ? "خصم إضافي 10% على أي اشتراك تختاره."
+                          : "An additional 10% OFF any subscription."}
                       </p>
                     </div>
                   </div>

@@ -201,8 +201,6 @@ export interface PricingTier {
   labelEn: string;
   labelAr: string;
   usd: number;
-  egpFixed: number;
-  egpDisplayAr: string;
   popular?: boolean;
   tagEn?: string;
   tagAr?: string;
@@ -210,28 +208,16 @@ export interface PricingTier {
 
 export const PRICING_TIERS: PricingTier[] = [
   {
-    id: "4h",
-    labelEn: "4 Hours",
-    labelAr: "٤ ساعات",
-    usd: 1.0,
-    egpFixed: 50,
-    egpDisplayAr: "٥٠ جنيه",
-  },
-  {
     id: "1d",
     labelEn: "1 Day",
     labelAr: "يوم واحد",
-    usd: 3.5,
-    egpFixed: 150,
-    egpDisplayAr: "١٥٠ جنيه",
+    usd: 5.0,
   },
   {
     id: "7d",
     labelEn: "7 Days",
     labelAr: "٧ أيام",
-    usd: 12.99,
-    egpFixed: 500,
-    egpDisplayAr: "٥٠٠ جنيه",
+    usd: 15.0,
     popular: true,
     tagEn: "Most Popular",
     tagAr: "الأكثر طلباً",
@@ -240,17 +226,45 @@ export const PRICING_TIERS: PricingTier[] = [
     id: "30d",
     labelEn: "30 Days",
     labelAr: "٣٠ يوم",
-    usd: 25.0,
-    egpFixed: 1000,
-    egpDisplayAr: "١٬٠٠٠ جنيه",
+    usd: 30.0,
   },
   {
     id: "lifetime",
     labelEn: "Lifetime",
     labelAr: "مدى الحياة",
-    usd: 60.0,
-    egpFixed: 3000,
-    egpDisplayAr: "٣٬٠٠٠ جنيه",
+    usd: 65.0,
+    tagEn: "Best Value",
+    tagAr: "أفضل قيمة",
+  },
+];
+
+export const SPOOFER_PRICING_TIERS: PricingTier[] = [
+  {
+    id: "1d",
+    labelEn: "1 Day",
+    labelAr: "يوم واحد",
+    usd: 5.0,
+  },
+  {
+    id: "7d",
+    labelEn: "7 Days",
+    labelAr: "٧ أيام",
+    usd: 15.0,
+    popular: true,
+    tagEn: "Most Popular",
+    tagAr: "الأكثر طلباً",
+  },
+  {
+    id: "30d",
+    labelEn: "30 Days",
+    labelAr: "٣٠ يوم",
+    usd: 35.0,
+  },
+  {
+    id: "lifetime",
+    labelEn: "Lifetime",
+    labelAr: "مدى الحياة",
+    usd: 100.0,
     tagEn: "Best Value",
     tagAr: "أفضل قيمة",
   },

@@ -105,8 +105,8 @@ export function Footer() {
   ];
 
   const ribbonMiddleItems = [
-    { icon: <Gift className="h-4 w-4" />, text: "2 BOOSTS = 24H FREE KEY + 25% OFF" },
-    { icon: <KeyRound className="h-4 w-4" />, text: "EGYPT: 50 EGP • GLOBAL: $1.00" },
+    { icon: <Gift className="h-4 w-4" />, text: "2 BOOSTS = 4H FREE KEY + 10% OFF" },
+    { icon: <KeyRound className="h-4 w-4" />, text: "ROBRUN & SPOOFER FROM $5.00" },
     { icon: <Sparkles className="h-4 w-4" />, text: "136 SKIN CUSTOMIZATIONS" },
     { icon: <ShieldCheck className="h-4 w-4" />, text: "DEVICE SPOOFER INCLUDED" },
   ];
